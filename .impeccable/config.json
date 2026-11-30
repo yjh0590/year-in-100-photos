@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-30T11:32:14.800Z",
+        "reason": "Claude: #detail-img src is set by app.js openDetail() before the dialog opens; verified in headless Chrome screenshot"
+      }
+    ]
+  }
+}
