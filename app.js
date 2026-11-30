@@ -2,6 +2,31 @@
   const MAX = 100;
   const MAX_SIDE = 900; // 저장할 사진의 긴 변(px)
 
+  // 액자 배치 모양. '#'이 사진 칸, '.'이 빈 자리이고 모양마다 '#'이 정확히 100개다.
+  // 사진은 위에서 아래, 왼쪽에서 오른쪽 순서로 '#' 칸을 채운다.
+  const centered = (width, n) => '.'.repeat((width - n) / 2) + '#'.repeat(n) + '.'.repeat((width - n) / 2);
+  const SHAPES = {
+    square: { name: '정사각', rows: Array(10).fill('#'.repeat(10)) },
+    heart: {
+      name: '하트',
+      rows: ['.####....####.', '######..######', ...Array(3).fill('#'.repeat(14)),
+        ...[12, 10, 8, 6, 2].map((n) => centered(14, n))],
+    },
+    circle: { name: '원', rows: [6, 10, 10, 12, 12, 12, 12, 10, 10, 6].map((n) => centered(12, n)) },
+    tree: { name: '트리', rows: [1, 3, 5, 7, 3, 5, 7, 9, 11, 7, 9, 11, 13, 3, 3, 3].map((n) => centered(13, n)) },
+    wide: { name: '가로 띠', rows: Array(5).fill('#'.repeat(20)) },
+  };
+
+  // 모양 -> { cols, rows, slots: [{ r, c }] } (slots는 사진 순서대로 100개)
+  function layoutOf(key) {
+    const rows = (SHAPES[key] || SHAPES.square).rows;
+    const slots = [];
+    rows.forEach((line, r) => [...line].forEach((ch, c) => { if (ch === '#') slots.push({ r, c }); }));
+    return { cols: rows[0].length, rows: rows.length, slots };
+  }
+
+  let shape = SHAPES[localStorage.getItem('shape')] ? localStorage.getItem('shape') : 'square';
+
   const $ = (sel) => document.querySelector(sel);
   const grid = $('#grid');
   const frameView = $('#frame-view');
@@ -122,18 +147,22 @@
   }
 
   function renderFrame(flipNew, before) {
+    const layout = layoutOf(shape);
     grid.classList.toggle('no-anim', !flipNew);
+    grid.dataset.shape = shape;
+    grid.style.setProperty('--cols', layout.cols);
     grid.innerHTML = '';
-    for (let i = 0; i < MAX; i++) {
+    layout.slots.forEach(({ r, c }, i) => {
       const photo = photos[i];
       const cell = makeCell(photo, i);
+      cell.style.gridArea = `${r + 1} / ${c + 1}`;
       // 새로 들어온 칸은 뒷면으로 시작해 차례로 뒤집힌다.
       if (flipNew && photo && i >= before) {
         cell.classList.remove('filled');
         cell.style.setProperty('--delay', `${(i - before) * 0.05}s`);
       }
       grid.appendChild(cell);
-    }
+    });
     if (flipNew) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         grid.querySelectorAll('.cell[data-id]:not(.filled)').forEach((c) => c.classList.add('filled'));
@@ -235,9 +264,10 @@
 
   async function exportPng() {
     say('액자 이미지를 만드는 중…');
-    const COLS = 10, CELL_W = 180, CELL_H = 220, GAP = 22, MAT = 110, FRAME = 28, CAPTION = 150;
-    const innerW = COLS * CELL_W + (COLS - 1) * GAP;
-    const innerH = COLS * CELL_H + (COLS - 1) * GAP;
+    const layout = layoutOf(shape);
+    const CELL_W = 180, CELL_H = 220, GAP = 22, MAT = 110, FRAME = 28, CAPTION = 150;
+    const innerW = layout.cols * CELL_W + (layout.cols - 1) * GAP;
+    const innerH = layout.rows * CELL_H + (layout.rows - 1) * GAP;
     const W = innerW + (MAT + FRAME) * 2;
     const H = innerH + (MAT + FRAME) * 2 + CAPTION;
 
@@ -253,8 +283,9 @@
     const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif');
     const pad = 12;
     for (let i = 0; i < MAX; i++) {
-      const x = FRAME + MAT + (i % COLS) * (CELL_W + GAP);
-      const y = FRAME + MAT + Math.floor(i / COLS) * (CELL_H + GAP);
+      const { r, c } = layout.slots[i];
+      const x = FRAME + MAT + c * (CELL_W + GAP);
+      const y = FRAME + MAT + r * (CELL_H + GAP);
       const p = photos[i];
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,.18)';
@@ -317,6 +348,17 @@
       document.querySelectorAll('.view-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       render();
     });
+  });
+
+  const shapeSelect = $('#shape-select');
+  shapeSelect.innerHTML = Object.entries(SHAPES)
+    .map(([key, s]) => `<option value="${key}">${s.name}</option>`).join('');
+  shapeSelect.value = shape;
+  shapeSelect.addEventListener('change', () => {
+    shape = shapeSelect.value;
+    localStorage.setItem('shape', shape);
+    if (view !== 'frame') document.querySelector('[data-view=frame]').click();
+    else render();
   });
 
   $('#export-btn').addEventListener('click', () => exportPng().catch((err) => {

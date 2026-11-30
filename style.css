@@ -93,6 +93,24 @@ label.btn:focus-within, .btn:focus-visible, .view-btn:focus-visible, .cell:focus
   outline-offset: 2px;
 }
 
+.shape {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .92rem;
+  color: var(--muted);
+}
+.shape select {
+  min-height: 2.5rem;
+  padding: 0 .6rem;
+  border: 1px solid var(--wall-ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--wall-ink);
+  cursor: pointer;
+}
+.shape select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .views { display: inline-flex; }
 .view-btn { border-radius: 0; }
 .view-btn + .view-btn { border-left: 0; }
@@ -127,7 +145,7 @@ main {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
+  grid-template-columns: repeat(var(--cols, 10), 1fr);
   gap: clamp(4px, 1vw, 12px);
   padding: clamp(14px, 4vw, 48px);
   background: var(--mat);
