@@ -114,7 +114,7 @@
     const parts = [`${added}장을 넣었습니다.`];
     if (files.length > room) parts.push(`자리가 모자라 ${files.length - room}장은 넣지 않았습니다.`);
     if (failed) parts.push(`${failed}장은 열 수 없는 형식이었습니다.`);
-    if (photos.length === MAX) parts.push('100칸이 다 찼습니다. PNG로 저장해 보세요.');
+    if (photos.length === MAX) parts.push('100칸이 다 찼습니다. 저장·공유해 보세요.');
     say(parts.join(' '));
   }
 
@@ -206,6 +206,7 @@
   }
 
   function render({ flipNew = false, before = photos.length } = {}) {
+    resetExport(); // 내용이 바뀌면 준비해 둔 이미지는 버린다
     $('#count').textContent = photos.length;
     $('#year-label').textContent = mainYear();
     $('#export-btn').disabled = photos.length === 0;
@@ -260,21 +261,32 @@
     say('사진을 뺐습니다.');
   });
 
-  // ---------- PNG 저장 ----------
+  // ---------- 저장·공유 ----------
 
-  async function exportPng() {
-    say('액자 이미지를 만드는 중…');
+  const MAX_EXPORT_SIDE = 4000; // 휴대폰 캔버스 메모리 한도를 넘지 않도록
+  const exportBtn = $('#export-btn');
+  const EXPORT_LABEL = exportBtn.textContent;
+  let readyFile = null; // 공유가 막혀 다시 눌러야 하는 이미지
+
+  function resetExport() {
+    readyFile = null;
+    exportBtn.textContent = EXPORT_LABEL;
+  }
+
+  async function buildImage() {
     const layout = layoutOf(shape);
     const CELL_W = 180, CELL_H = 220, GAP = 22, MAT = 110, FRAME = 28, CAPTION = 150;
     const innerW = layout.cols * CELL_W + (layout.cols - 1) * GAP;
     const innerH = layout.rows * CELL_H + (layout.rows - 1) * GAP;
     const W = innerW + (MAT + FRAME) * 2;
     const H = innerH + (MAT + FRAME) * 2 + CAPTION;
+    const k = Math.min(1, MAX_EXPORT_SIDE / Math.max(W, H));
 
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = Math.round(W * k);
+    canvas.height = Math.round(H * k);
     const ctx = canvas.getContext('2d');
+    ctx.scale(k, k);
     ctx.fillStyle = '#1d1a17';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#fbfaf7';
@@ -317,13 +329,56 @@
     ctx.font = `26px ${serif}`;
     ctx.fillText(`${photos.length} / 100`, W / 2, H - FRAME - MAT + 80);
 
-    const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('encode failed');
+    return new File([blob], `year-in-100-photos-${mainYear()}.jpg`, { type: 'image/jpeg' });
+  }
+
+  function download(file) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `year-in-100-photos-${mainYear()}.png`;
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    say('PNG로 저장했습니다. 위치 정보는 들어 있지 않습니다.');
+    say('이미지를 저장했습니다. 위치 정보는 들어 있지 않습니다.');
+  }
+
+  // 휴대폰에서는 공유 시트(사진 앱 저장, 메신저 보내기), 그 밖에는 내려받기.
+  async function deliver(file, firstTry) {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `${mainYear()} 100장의 연말정산` });
+        say('공유 창에서 "이미지 저장"을 누르면 사진 앱에 들어갑니다.');
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') { say('공유를 취소했습니다.'); return; }
+        // 이미지를 만드는 사이 버튼을 누른 효력이 끝나면 공유가 막힌다. 한 번 더 누르게 한다.
+        if (err.name === 'NotAllowedError' && firstTry) {
+          readyFile = file;
+          exportBtn.textContent = '눌러서 공유하기';
+          say('이미지가 준비됐습니다. 버튼을 한 번 더 눌러 주세요.');
+          return;
+        }
+        console.error(err);
+      }
+    }
+    download(file);
+  }
+
+  async function exportImage() {
+    if (readyFile) {
+      const file = readyFile;
+      resetExport();
+      return deliver(file, false);
+    }
+    exportBtn.disabled = true;
+    say('액자 이미지를 만드는 중…');
+    try {
+      await deliver(await buildImage(), true);
+    } finally {
+      exportBtn.disabled = photos.length === 0;
+    }
   }
 
   // ---------- 이벤트 ----------
@@ -361,7 +416,7 @@
     else render();
   });
 
-  $('#export-btn').addEventListener('click', () => exportPng().catch((err) => {
+  exportBtn.addEventListener('click', () => exportImage().catch((err) => {
     console.error(err);
     say('이미지를 만들지 못했습니다.');
   }));
