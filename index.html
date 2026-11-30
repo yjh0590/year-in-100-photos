@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>100장의 연말정산</title>
+  <meta name="description" content="한 해를 사진 100장으로 정리해 폴라로이드 액자 한 장으로 만듭니다. 사진은 브라우저 안에만 저장됩니다.">
+  <meta name="theme-color" content="#1d1a17">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="100장">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,42 +17,70 @@
     <div class="title">
       <p class="eyebrow">사진으로 돌아보는 한 해</p>
       <h1><span id="year-label">2026</span> 100장의 연말정산</h1>
+      <p class="count"><strong id="count">0</strong> / 100</p>
     </div>
     <div class="tools">
-      <p class="count"><strong id="count">0</strong> / 100</p>
-      <div class="views" role="group" aria-label="보기 방식">
-        <button type="button" class="view-btn" data-view="frame" aria-pressed="true">전체 액자</button>
-        <button type="button" class="view-btn" data-view="month" aria-pressed="false">월별</button>
+      <div class="row">
+        <label class="field">액자
+          <select id="album-select"></select>
+        </label>
+        <label class="field">모양
+          <select id="shape-select"></select>
+        </label>
+        <div class="views" role="group" aria-label="보기 방식">
+          <button type="button" class="view-btn" data-view="frame" aria-pressed="true">전체 액자</button>
+          <button type="button" class="view-btn" data-view="month" aria-pressed="false">월별</button>
+        </div>
       </div>
-      <label class="shape">모양
-        <select id="shape-select"></select>
-      </label>
-      <label class="btn primary">
-        사진 넣기
-        <input id="file-input" type="file" accept="image/*" multiple hidden>
-      </label>
-      <button type="button" id="export-btn" class="btn">저장·공유</button>
-      <button type="button" id="clear-btn" class="btn quiet">모두 비우기</button>
+      <div class="row">
+        <label class="btn primary">
+          사진 넣기
+          <input id="file-input" type="file" accept="image/*" multiple hidden>
+        </label>
+        <button type="button" id="swap-btn" class="btn" aria-pressed="false">자리 바꾸기</button>
+        <button type="button" id="show-btn" class="btn">1년 돌려보기</button>
+        <button type="button" id="export-btn" class="btn">저장·공유</button>
+        <details class="more" id="more">
+          <summary class="btn quiet">더보기</summary>
+          <div class="menu">
+            <button type="button" id="backup-btn">백업 내보내기</button>
+            <label>백업 불러오기
+              <input id="restore-input" type="file" accept=".json,application/json" hidden>
+            </label>
+            <button type="button" id="reorder-btn">날짜순으로 되돌리기</button>
+            <button type="button" id="clear-btn" class="danger">이 액자 비우기</button>
+          </div>
+        </details>
+      </div>
     </div>
   </header>
 
   <main>
+    <div id="bars" class="bars" role="group" aria-label="달마다 넣은 사진 수 (한 달 8장 정도면 100장)"></div>
+
     <p id="notice" class="notice" role="status" aria-live="polite"></p>
 
-    <section id="frame-view" class="frame" aria-label="10 × 10 액자">
+    <section id="frame-view" class="frame" aria-label="액자">
       <div id="grid" class="grid"></div>
     </section>
 
     <section id="month-view" class="months" hidden aria-label="월별 보기"></section>
 
-    <p class="privacy">사진은 이 브라우저 안에만 저장됩니다. 넣을 때 위치 정보(EXIF)는 지워집니다.</p>
+    <p class="privacy">사진은 이 브라우저 안에만 저장됩니다. 넣을 때 위치 정보(EXIF)는 지워집니다.
+      브라우저 데이터를 지우면 사진도 사라지니 가끔 <strong>더보기 → 백업 내보내기</strong>로 파일을 받아 두세요.</p>
   </main>
 
   <div id="drop-hint" class="drop-hint" hidden>여기에 사진을 놓으세요</div>
 
   <dialog id="detail" class="detail">
     <form method="dialog" id="detail-form">
-      <img id="detail-img" alt="">
+      <div class="crop-wrap">
+        <div class="crop" id="crop" tabindex="0" role="group"
+             aria-label="보일 부분 맞추기. 끌거나 화살표 키로 움직입니다.">
+          <img id="detail-img" alt="" draggable="false">
+        </div>
+        <p class="crop-hint">끌어서 액자에 보일 부분을 맞추세요</p>
+      </div>
       <div class="detail-fields">
         <p class="detail-no" id="detail-no"></p>
         <label>날짜
@@ -65,8 +99,45 @@
     </form>
   </dialog>
 
+  <dialog id="export-dialog" class="sheet">
+    <form method="dialog">
+      <h2>저장·공유</h2>
+      <fieldset>
+        <legend>이미지 비율</legend>
+        <label><input type="radio" name="ratio" value="frame" checked> 액자 그대로</label>
+        <label><input type="radio" name="ratio" value="feed"> 인스타 피드 4:5</label>
+        <label><input type="radio" name="ratio" value="story"> 스토리 9:16</label>
+      </fieldset>
+      <p class="sheet-note">휴대폰에서는 공유 창이 열립니다. "이미지 저장"을 누르면 사진 앱에 들어갑니다.</p>
+      <div class="detail-actions">
+        <span class="spacer"></span>
+        <button value="cancel" class="btn">닫기</button>
+        <button value="make" class="btn primary">만들기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="show" class="show" aria-label="1년 돌려보기">
+    <div class="show-stage"><img id="show-img" alt=""></div>
+    <div class="show-caption">
+      <p class="show-date" id="show-date"></p>
+      <p class="show-memo" id="show-memo"></p>
+    </div>
+    <div class="show-controls">
+      <button type="button" data-act="prev" aria-label="이전">‹</button>
+      <button type="button" data-act="play" id="show-play" aria-label="멈춤">❚❚</button>
+      <button type="button" data-act="next" aria-label="다음">›</button>
+      <span class="show-count" id="show-count"></span>
+      <button type="button" data-act="close" aria-label="닫기">✕</button>
+    </div>
+  </dialog>
+
   <script src="exif.js"></script>
   <script src="store.js"></script>
+  <script src="shapes.js"></script>
+  <script src="frame-image.js"></script>
+  <script src="backup.js"></script>
+  <script src="slideshow.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

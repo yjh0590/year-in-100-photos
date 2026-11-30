@@ -1,5 +1,6 @@
 // IndexedDB에 사진을 보관한다. 서버로는 아무것도 보내지 않는다.
-// 레코드: { id, blob, takenAt: "YYYY-MM-DDTHH:MM:SS", memo, addedAt }
+// 레코드: { id, blob, album, takenAt: "YYYY-MM-DDTHH:MM:SS", memo, addedAt, pos?, crop? }
+//   album: 액자 이름(보통 연도) · pos: 직접 옮긴 칸 번호(0~99) · crop: 보일 부분 { x, y } 0~100
 (function () {
   const DB_NAME = 'year-in-100-photos';
   const STORE = 'photos';
@@ -31,7 +32,7 @@
   window.Store = {
     all: () => run('readonly', (s) => s.getAll()),
     put: (photo) => run('readwrite', (s) => s.put(photo)),
-    remove: (id) => run('readwrite', (s) => s.delete(id)),
-    clear: () => run('readwrite', (s) => s.clear()),
+    putMany: (photos) => run('readwrite', (s) => { photos.forEach((p) => s.put(p)); }),
+    removeMany: (ids) => run('readwrite', (s) => { ids.forEach((id) => s.delete(id)); }),
   };
 })();
