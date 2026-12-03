@@ -101,7 +101,7 @@
     },
     circle: { name: '원', box: [-1, -1, 1, 1], inside: (x, y) => x * x + y * y <= 1 },
     tree: {
-      name: '트리', color: 'evergreen', box: [-.86, 0, .86, 1.12],
+      name: '트리', season: '12월 연말', color: 'evergreen', box: [-.86, 0, .86, 1.12],
       inside: (x, y) => inTier(x, y, 0, .36, .44) || inTier(x, y, .2, .64, .66) || inTier(x, y, .42, .94, .86)
         || (Math.abs(x) <= .14 && y >= .9),
     },

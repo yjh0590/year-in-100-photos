@@ -921,7 +921,8 @@
     $('#name-field').hidden = !isNew;
     $('#album-name').value = isNew ? '' : activeName();
     $('#album-name').required = isNew;
-    settingsForm.elements.shape.value = isNew ? 'square' : settings.shape;
+    const selectedShape = isNew ? 'square' : settings.shape;
+    for (const option of settingsForm.elements.shape) option.checked = option.value === selectedShape;
     frameColorSelect.value = isNew ? 'auto' : frameColorOf(settings.frameColor);
     timeDirectionSelect.value = isNew ? 'down' : settings.timeDirection;
     const input = $('#capacity');
@@ -931,8 +932,12 @@
     settingsDialog.showModal();
   }
 
+  function settingsShape() {
+    return settingsForm.elements.shape.value || (creating ? 'square' : activeSettings().shape);
+  }
+
   function renderSettingsPreview() {
-    const shape = settingsForm.elements.shape.value;
+    const shape = settingsShape();
     const capacity = normalizeCapacity(Number($('#capacity').value));
     const { cols, rows, slots, decor, monthOrder } = timeLayout(layoutOf(shape, capacity), timeDirectionSelect.value);
     const theme = albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
@@ -968,7 +973,7 @@
     const capacity = Number($('#capacity').value);
     const list = creating ? [] : current();
     if (!FRAME_CAPACITIES.includes(capacity)) return;
-    const settings = { capacity, shape: settingsForm.elements.shape.value, category: creating ? 'personal' : activeSettings().category,
+    const settings = { capacity, shape: settingsShape(), category: creating ? 'personal' : activeSettings().category,
       frameColor: frameColorSelect.value, timeDirection: timeDirectionSelect.value };
     const adjusted = capacity === activeSettings().capacity ? [] : list
       .filter((photo) => Number.isInteger(photo.pos)).map((photo) => ({ ...photo, pos: undefined }));
@@ -1025,14 +1030,20 @@
 
   document.querySelectorAll('.view-btn').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
-  for (const season of ['12월 연말', '1월 신년', '기본 모양']) {
+  const shapeGroups = [
+    { title: '12월 연말', key: 'december' },
+    { title: '1월 신년', key: 'january' },
+    { title: '기본 모양', key: 'base', choices: ['square', 'circle', 'heart', 'star'] },
+  ];
+  for (const { title, key: groupKey, choices } of shapeGroups) {
     const group = document.createElement('div');
-    group.className = season === '기본 모양' ? 'shape-group shape-group-base' : 'shape-group';
-    const heading = Object.assign(document.createElement('p'), { className: 'shape-season', textContent: season });
+    group.className = `shape-group shape-group-${groupKey}`;
+    const heading = Object.assign(document.createElement('p'), { className: 'shape-season', textContent: title });
     const tiles = document.createElement('div');
     tiles.className = 'shape-tiles';
-    for (const [key, shape] of Object.entries(SHAPES)) {
-      if ((shape.season || '기본 모양') !== season) continue;
+    const keys = choices || Object.keys(SHAPES).filter((key) => SHAPES[key].season === title);
+    for (const key of keys) {
+      const shape = SHAPES[key];
       const tile = document.createElement('label');
       tile.className = 'shape-tile';
       tile.innerHTML = `<input type="radio" name="shape" value="${key}"><span class="shape-thumb" aria-hidden="true"></span>`

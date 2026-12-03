@@ -418,7 +418,8 @@ select { cursor: pointer; }
 .shape-group-base { grid-column: 1 / -1; }
 .shape-season { margin: 0 0 .35rem; color: var(--muted); font-size: .76rem; font-weight: 600; }
 .shape-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
-.shape-group-base .shape-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.shape-group-december .shape-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shape-group-base .shape-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .shape-tile {
   position: relative;
   display: grid;
@@ -757,10 +758,13 @@ dialog::backdrop { background: rgba(20, 16, 12, .6); }
   .theme-preview { padding: .45rem; --preview-height: 4.5rem; }
 }
 
+@media (max-width: 480px) {
+  .shape-picker { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 420px) {
   .settings-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
   .settings-options > :is(#name-field, .direction-field, .theme-preview) { grid-column: 1 / -1; }
-  .shape-group-base .shape-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .shape-thumb { height: 2.5rem; }
   .shape-tile { padding: .25rem; }
   .shape-name { font-size: .68rem; }
