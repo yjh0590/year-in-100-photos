@@ -1,7 +1,7 @@
 {
   "name": "1Y1P",
   "short_name": "1Y1P",
-  "description": "간직하고 싶은 사진을 골라 나만의 액자 한 장을 만드세요.",
+  "description": "1 Year, 1 Picture. 한 해를 한 장에.",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

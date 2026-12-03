@@ -1,6 +1,6 @@
 # 1Y1P (year-in-a-frame)
 
-간직하고 싶은 사진을 골라 나만의 액자 한 장으로 만듭니다. [1Y1P 열기](https://photos.oddz.click)
+**1 Year, 1 Picture.** 한 해를 한 장에. [1Y1P 열기](https://photos.oddz.click)
 
 ## 사용하기
 
