@@ -7,11 +7,11 @@
   <meta name="description" content="간직하고 싶은 사진을 골라 나만의 액자 한 장을 만드세요.">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f7f5ed">
-  <link rel="manifest" href="manifest.webmanifest?v=1y1p-4">
+  <link rel="manifest" href="manifest.webmanifest?v=1y1p-5">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="1Y1P">
-  <link rel="stylesheet" href="style.css?v=1y1p-4">
+  <link rel="stylesheet" href="style.css?v=1y1p-5">
 </head>
 <body>
   <main>
@@ -26,7 +26,7 @@
     <section class="workspace" aria-labelledby="album-title">
       <div class="work-head">
         <div class="album-summary">
-          <p id="category-label" class="category"></p>
+          <p id="shared-label" class="shared-label" hidden>공유 액자</p>
           <h2 id="album-title"></h2>
           <label class="progress-label" for="progress"><span id="count">0 / 120장</span></label>
           <progress id="progress" value="0" max="120"></progress>
@@ -115,14 +115,9 @@
       <label class="form-field" id="name-field">액자 이름
         <input id="album-name" maxlength="20" required>
       </label>
-      <div class="field-pair">
-        <label class="form-field">카테고리
-          <select id="category-select"></select>
-        </label>
-        <label class="form-field">도형 사진 수
-          <select id="capacity" aria-describedby="capacity-hint"></select>
-        </label>
-      </div>
+      <label class="form-field">도형 사진 수
+        <select id="capacity" aria-describedby="capacity-hint"></select>
+      </label>
       <p id="capacity-hint" class="sheet-note"></p>
       <div class="field-pair">
         <label class="form-field">모양
@@ -219,14 +214,14 @@
     </div>
   </dialog>
 
-  <script src="exif.js?v=1y1p-4"></script>
-  <script src="store.js?v=1y1p-4"></script>
-  <script src="shapes.js?v=1y1p-4"></script>
-  <script src="themes.js?v=1y1p-4"></script>
-  <script src="frame-image.js?v=1y1p-4"></script>
-  <script src="backup.js?v=1y1p-4"></script>
-  <script src="slideshow.js?v=1y1p-4"></script>
-  <script src="shared-album.js?v=1y1p-4"></script>
-  <script src="app.js?v=1y1p-4"></script>
+  <script src="exif.js?v=1y1p-5"></script>
+  <script src="store.js?v=1y1p-5"></script>
+  <script src="shapes.js?v=1y1p-5"></script>
+  <script src="themes.js?v=1y1p-5"></script>
+  <script src="frame-image.js?v=1y1p-5"></script>
+  <script src="backup.js?v=1y1p-5"></script>
+  <script src="slideshow.js?v=1y1p-5"></script>
+  <script src="shared-album.js?v=1y1p-5"></script>
+  <script src="app.js?v=1y1p-5"></script>
 </body>
 </html>

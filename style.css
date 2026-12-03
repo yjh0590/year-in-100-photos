@@ -85,7 +85,7 @@ main {
 .work-head, .toolbar { flex-wrap: wrap; justify-content: space-between; row-gap: .85rem; }
 .toolbar { margin-top: 1.15rem; padding: .55rem; border-radius: 1.25rem; background: #f6f2eb; }
 .actions { flex-wrap: wrap; }
-.category {
+.shared-label {
   display: inline-block;
   margin: 0 0 .35rem;
   padding: .18rem .65rem;
@@ -279,7 +279,7 @@ select { cursor: pointer; }
 }
 .privacy strong { font-weight: 600; color: var(--wall-ink); }
 
-/* 카테고리 색을 입힌 액자와 미리보기 */
+/* 액자와 색상 미리보기 */
 .frame, .theme-preview {
   container-type: inline-size;
   display: grid;

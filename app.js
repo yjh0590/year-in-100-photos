@@ -18,7 +18,6 @@
   const detail = $('#detail');
   const albumSelect = $('#album-select');
   const shapeSelect = $('#shape-select');
-  const categorySelect = $('#category-select');
   const frameColorSelect = $('#frame-color');
   const themePreview = $('#theme-preview');
   const settingsDialog = $('#settings-dialog');
@@ -386,15 +385,7 @@
 
   function renderAlbumSelect() {
     const names = albumNames();
-    albumSelect.replaceChildren();
-    for (const [key, { label }] of Object.entries(THEMES)) {
-      const matching = names.filter((name) => categoryOf(name) === key);
-      if (!matching.length) continue;
-      const group = document.createElement('optgroup');
-      group.label = label;
-      group.append(...matching.map((name) => new Option(name, name)));
-      albumSelect.append(group);
-    }
+    albumSelect.replaceChildren(...names.map((name) => new Option(name, name)));
     const links = recentInvites();
     if (links.length) {
       const group = document.createElement('optgroup');
@@ -444,7 +435,7 @@
     const theme = albumTheme(activeSettings());
     const name = activeName();
     applyTheme(document.documentElement, theme);
-    $('#category-label').textContent = shared ? `${theme.label} · 공유 액자` : theme.label;
+    $('#shared-label').hidden = !shared;
     $('#album-title').textContent = name ? `${name} 액자` : '내 액자';
     document.title = name ? `${name} ${isCalendar ? '달력' : '액자'} | 1Y1P` : '1Y1P';
     $('#invite-btn').textContent = shared ? '초대 링크' : '함께 꾸미기';
@@ -705,7 +696,7 @@
         layout: calendar ? layoutOf('calendar', MAX_CAPACITY) : layoutOf(settings.shape, slots.length),
         slots,
         title,
-        subtitle: `${theme.label} · ${slots.filter(Boolean).length} / ${slots.length}장`,
+        subtitle: `${slots.filter(Boolean).length} / ${slots.length}장`,
         theme,
         size,
         format,
@@ -842,7 +833,6 @@
     $('#name-field').hidden = !isNew;
     $('#album-name').value = isNew ? '' : activeName();
     $('#album-name').required = isNew;
-    categorySelect.value = isNew ? 'personal' : settings.category;
     shapeSelect.value = isNew ? 'square' : settings.shape;
     frameColorSelect.value = isNew ? 'auto' : frameColorOf(settings.frameColor);
     const input = $('#capacity');
@@ -857,7 +847,8 @@
     const capacity = normalizeCapacity(Number($('#capacity').value));
     $('#capacity-hint').textContent = `도형에 매달 ${capacity / MONTHS}장씩 배정합니다.`;
     const { cols, rows, slots } = layoutOf(shape, capacity);
-    applyTheme(themePreview, albumTheme({ shape, category: categorySelect.value, frameColor: frameColorSelect.value }));
+    applyTheme(themePreview, albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
+      frameColor: frameColorSelect.value }));
     const sample = themePreview.firstElementChild;
     sample.style.setProperty('--preview-cols', cols);
     sample.style.setProperty('--preview-size', `min(${9 / cols}rem, ${6 / rows}rem)`);
@@ -882,7 +873,7 @@
     const capacity = Number($('#capacity').value);
     const list = creating ? [] : current();
     if (!FRAME_CAPACITIES.includes(capacity)) return;
-    const settings = { capacity, shape: shapeSelect.value, category: categorySelect.value,
+    const settings = { capacity, shape: shapeSelect.value, category: creating ? 'personal' : activeSettings().category,
       frameColor: frameColorSelect.value };
     const adjusted = capacity === activeSettings().capacity ? [] : list
       .filter((photo) => Number.isInteger(photo.pos)).map((photo) => ({ ...photo, pos: undefined }));
@@ -947,10 +938,9 @@
     }
     shapeSelect.append(group);
   }
-  categorySelect.append(...Object.entries(THEMES).map(([key, { label }]) => new Option(label, key)));
   $('#capacity').append(...FRAME_CAPACITIES.map((n) => new Option(`${n}장 · 월 ${n / MONTHS}장`, n)));
   frameColorSelect.append(...Object.entries(FRAME_COLORS).map(([key, { label }]) => new Option(label, key)));
-  for (const field of [categorySelect, shapeSelect, frameColorSelect, $('#capacity')]) {
+  for (const field of [shapeSelect, frameColorSelect, $('#capacity')]) {
     field.addEventListener('input', renderSettingsPreview);
   }
   $('#settings-btn').addEventListener('click', () => openSettings(false));
