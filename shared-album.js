@@ -1,6 +1,17 @@
 (function () {
   const api = new URL('api/', document.baseURI);
 
+  async function available() {
+    try {
+      const response = await fetch(new URL('status', api), {
+        cache: 'no-store', signal: AbortSignal.timeout(4000),
+      });
+      return response.ok && (await response.json()).sharedAlbums === true;
+    } catch {
+      return false;
+    }
+  }
+
   async function request(endpoint, { token, method = 'GET', body, version } = {}) {
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -78,5 +89,5 @@
     return url.href;
   }
 
-  window.SharedAlbum = { invite, open, create, change, token: () => new URLSearchParams(location.hash.slice(1)).get('album') };
+  window.SharedAlbum = { available, invite, open, create, change, token: () => new URLSearchParams(location.hash.slice(1)).get('album') };
 })();

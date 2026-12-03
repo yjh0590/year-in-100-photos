@@ -147,6 +147,7 @@
   function shareError(err) {
     if (err.status === 409) return '다른 사람이 먼저 수정했습니다. 최신 액자를 확인하고 다시 시도해 주세요.';
     if (err.status === 404 && err.code === 'album_not_found') return '이 링크로 열 수 있는 공유 액자가 없습니다.';
+    if (err.status === 404 && !err.code) return '이 주소에서는 공유 액자를 열 수 없습니다.';
     if (err.status === 413) return '공유 액자의 저장 공간이 부족합니다. 사진을 몇 장 줄여 다시 시도해 주세요.';
     if (err.code === 'album_full') return '공유 액자에 빈 자리가 없습니다.';
     if (err.status === 429) return '공유 액자 만들기가 제한되었습니다. 잠시 뒤 다시 시도해 주세요.';
@@ -978,6 +979,7 @@
   const inviteLink = $('#invite-link');
   const inviteStatus = $('#invite-status');
   const inviteAction = $('#invite-action');
+  let inviteCheck = 0;
 
   function renderInvite() {
     $('#invite-title').textContent = shared ? '초대 링크' : '함께 꾸미기';
@@ -990,10 +992,19 @@
     inviteStatus.textContent = '';
   }
 
-  $('#invite-btn').addEventListener('click', () => {
+  $('#invite-btn').addEventListener('click', async () => {
+    const check = ++inviteCheck;
     closeMore();
     renderInvite();
+    inviteAction.disabled = !shared;
     inviteDialog.showModal();
+    if (shared) return;
+
+    inviteStatus.textContent = '공유 서버 연결을 확인하는 중…';
+    const available = await SharedAlbum.available();
+    if (check !== inviteCheck || !inviteDialog.open) return;
+    inviteAction.disabled = !available;
+    inviteStatus.textContent = available ? '' : '공유 서버에 연결할 수 없습니다. 액자 이미지는 저장·공유에서 보낼 수 있어요.';
   });
 
   inviteAction.addEventListener('click', async () => {

@@ -183,6 +183,9 @@ async function start() {
       if (origin && origin !== `https://${req.headers.host}` && origin !== `http://${req.headers.host}`) {
         throw new RequestError(403, 'wrong_origin');
       }
+      if (req.method === 'GET' && url.pathname === '/api/status') {
+        return reply(res, 200, { sharedAlbums: true });
+      }
       if (req.method === 'POST' && url.pathname === '/api/albums') {
         const now = Date.now();
         while (createTimes[0] < now - 60_000) createTimes.shift();
