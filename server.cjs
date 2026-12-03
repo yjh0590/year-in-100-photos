@@ -4,7 +4,7 @@ const { mkdir, readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { SHAPES, MAX_SLOTS } = require('./shapes.js');
-const { THEMES } = require('./themes.js');
+const { THEMES, FRAME_COLORS, frameColorOf } = require('./themes.js');
 
 const PHOTO_ID = /^[0-9a-z_-]{1,64}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -60,8 +60,10 @@ async function readJson(req) {
 
 function validateSettings(settings) {
   requireInput(settings && Number.isInteger(settings.capacity) && settings.capacity >= 4 &&
-    settings.capacity <= MAX_SLOTS && Object.hasOwn(SHAPES, settings.shape) && Object.hasOwn(THEMES, settings.category));
-  return { capacity: settings.capacity, shape: settings.shape, category: settings.category };
+    settings.capacity <= MAX_SLOTS && Object.hasOwn(SHAPES, settings.shape) && Object.hasOwn(THEMES, settings.category) &&
+    (settings.frameColor === undefined || Object.hasOwn(FRAME_COLORS, settings.frameColor)));
+  return { capacity: settings.capacity, shape: settings.shape, category: settings.category,
+    frameColor: frameColorOf(settings.frameColor) };
 }
 
 function validatePhoto(photo, capacity) {

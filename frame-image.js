@@ -7,7 +7,7 @@
   const DPI = 240;
   const TYPES = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
-  const CELL_W = 180, CELL_H = 220, GAP = 22, MAT = 110, FRAME = 28, CAPTION = 150, PAD = 12;
+  const CELL_W = 180, CELL_H = 220, GAP = 22, MAT = 110, FRAME = 40, CAPTION = 150, PAD = 12;
 
   function frameSize(layout) {
     const innerW = layout.cols * CELL_W + (layout.cols - 1) * GAP;
@@ -49,7 +49,8 @@
   async function drawFrame(ctx, { layout, slots, title, subtitle, shortDate, theme }) {
     const { W, H } = frameSize(layout);
     const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif');
-    fillRounded(ctx, 0, 0, W, H, 60, theme.border);
+    fillRounded(ctx, 0, 0, W, H, 60, theme.edge);
+    fillRounded(ctx, FRAME - 6, FRAME - 6, W - 2 * (FRAME - 6), H - 2 * (FRAME - 6), 40, theme.trim);
     drawMat(ctx, W, H, theme);
 
     for (let i = 0; i < layout.slots.length; i++) {

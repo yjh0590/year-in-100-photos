@@ -3,6 +3,9 @@
 (function () {
   const MAX_SLOTS = 120;
   const centered = (width, n) => '.'.repeat((width - n) / 2) + '#'.repeat(n) + '.'.repeat((width - n) / 2);
+  const snowflakeTop = ['........#', '......###', '........#', '##......#', '.###....#', '..####.##', '....#####', '....#####'];
+  const snowflakeRows = [...snowflakeTop, '.....####', ...[...snowflakeTop].reverse()]
+    .map((half) => half + [...half].reverse().join(''));
 
   const SHAPES = {
     square: { name: '정사각', rows: Array(10).fill('#'.repeat(10)) },
@@ -34,6 +37,25 @@
       rows: [3, 7, 9, 11, 11, 11, 11, 11, 11, 11, 11].map((n) => centered(11, n)),
     },
     tall: { name: '세로 띠', rows: Array(20).fill('#####') },
+    gift: {
+      name: '리본 선물', season: '12월 연말', color: 'berry',
+      rows: ['..####...####..', '.###.##.##.###.', '..#####.#####..', '.......#.......',
+        '###############', '###############', ...Array(4).fill('.######.######.'), '.#############.'],
+    },
+    ornament: {
+      name: '트리 장식볼', season: '12월 연말', color: 'evergreen',
+      rows: ['.....###.....', '.....#.#.....', '.....###.....', '....#####....',
+        ...[7, 9, 11, 13, 13, 13, 11, 11, 9, 7, 3].map((n) => centered(13, n))],
+    },
+    sunrise: {
+      name: '새해 첫 해돋이', season: '1월 신년', color: 'sunrise',
+      rows: [3, 5, 7, 9, 11, 11, 0, 15, 15, 0, 13, 11, 11, 9]
+        .map((n) => n ? centered(15, n) : '.'.repeat(15)),
+    },
+    snowflake: {
+      name: '새해 눈꽃', season: '1월 신년', color: 'frost',
+      rows: snowflakeRows,
+    },
   };
 
   function readSlots(rows) {
@@ -69,7 +91,7 @@
     // 작은 도안은 채워진 모양에 가까운 칸부터 고르고, 큰 도안은 윤곽 바깥까지 검사한다.
     const scale = Math.sqrt(count / original.length);
     let cols = Math.min(count, Math.ceil(width * scale));
-    if ((key === 'diamond' || key === 'arch') && cols % 2 === 0 && cols < count) cols++;
+    if ((SHAPES[key].season || key === 'diamond' || key === 'arch') && cols % 2 === 0 && cols < count) cols++;
     const rows = Math.min(count, Math.ceil(height * scale));
     const empty = [];
     for (let r = -1; r <= height; r++) {

@@ -1,6 +1,6 @@
 :root {
-  --wall: #f7f5ed;
-  --wall-ink: #23392c;
+  --wall: #f8f4ee;
+  --wall-ink: #293733;
   --muted: #5d6a59;
   --mat: #fdfcf6;
   --film: #151413;
@@ -13,6 +13,8 @@
   --theme-mat: #f8faf1;
   --theme-card: #e4ecd9;
   --theme-dot: #afbea5;
+  --frame-edge: #486449;
+  --frame-trim: #afbea5;
   --round-panel: clamp(1.4rem, 4vw, 2.25rem);
   --pill: 100px;
   --serif: "Iowan Old Style", "Apple Garamond", "Nanum Myeongjo", "Batang", Georgia, serif;
@@ -25,7 +27,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--wall);
+  background: radial-gradient(ellipse at 50% 0, #fffaf3, transparent 36rem), var(--wall);
   color: var(--wall-ink);
   font-family: var(--sans);
   line-height: 1.5;
@@ -45,30 +47,33 @@ main {
   align-items: center;
   gap: clamp(.35rem, 3vw, 2rem);
   padding: clamp(1.25rem, 3vw, 2.75rem) clamp(1.25rem, 4vw, 3.5rem);
-  background: linear-gradient(135deg, #f0f1df, #e3ebd8);
-  border: 1px solid #dce3cf;
-  border-radius: var(--round-panel);
+  background: radial-gradient(ellipse at 84% 40%, #fff8e7 0%, transparent 53%),
+    linear-gradient(115deg, #f9e6d8, #f5eedb 54%, #e7eee1);
+  border: 1px solid #fffaf2;
+  border-radius: clamp(1.8rem, 5vw, 3rem);
+  box-shadow: 0 14px 32px -25px #936851;
 }
 
 .hero h1 {
   margin: 0;
-  font-weight: 850;
+  font-family: var(--serif);
+  font-weight: 700;
   font-size: clamp(2rem, 6vw, 4.25rem);
   line-height: 1.12;
-  letter-spacing: -.085em;
+  letter-spacing: -.055em;
 }
 
-.hero h1 em { color: #546a3c; font-style: normal; }
+.hero h1 em { color: #9e453c; font-style: italic; }
 .hero p { margin: .8rem 0 0; color: #435640; font-size: clamp(.83rem, 2vw, 1.05rem); word-break: keep-all; }
-.mascot { width: 100%; height: auto; max-height: 12rem; object-fit: contain; }
+.mascot { width: 100%; height: auto; max-height: 12rem; object-fit: contain; filter: drop-shadow(0 9px 12px #5c69512c); }
 
 .workspace {
   margin-top: 1.25rem;
   padding: clamp(.85rem, 3vw, 1.75rem);
-  border: 1px solid #e3e3d5;
+  border: 1px solid #eee6da;
   border-radius: var(--round-panel);
-  background: var(--paper);
-  box-shadow: 0 12px 30px -22px rgba(34, 56, 43, .25);
+  background: #fffdfa;
+  box-shadow: 0 16px 40px -26px #755b453b;
 }
 
 .work-head, .toolbar, .actions, .album-controls {
@@ -78,7 +83,7 @@ main {
 }
 
 .work-head, .toolbar { flex-wrap: wrap; justify-content: space-between; row-gap: .85rem; }
-.toolbar { margin-top: 1.25rem; padding: .75rem 0; border-top: 1px solid #ebede4; }
+.toolbar { margin-top: 1.15rem; padding: .55rem; border-radius: 1.25rem; background: #f6f2eb; }
 .actions { flex-wrap: wrap; }
 .category {
   display: inline-block;
@@ -129,6 +134,8 @@ progress::-moz-progress-bar { background: var(--theme-border); border-radius: va
 .btn:hover { background: var(--theme-background); }
 .btn.primary { background: var(--theme-border); border-color: var(--theme-border); color: #fff; }
 .btn.primary:hover { background: color-mix(in srgb, var(--theme-border), #111 17%); }
+.btn.customize { border-color: color-mix(in srgb, var(--frame-edge), white 72%); background: #fffdfa; }
+.btn.customize:hover { background: color-mix(in srgb, var(--frame-trim), white 72%); }
 .btn.quiet { border-color: transparent; color: var(--muted); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn:focus-visible, .view-btn:focus-visible, .cell:focus-visible,
@@ -280,25 +287,25 @@ select { cursor: pointer; }
   padding: clamp(.45rem, 3vw, 1.5rem);
   border: 1px solid color-mix(in srgb, var(--theme-dot), transparent 58%);
   border-radius: var(--round-panel);
-  background-color: var(--theme-background);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--theme-dot), transparent 45%) 1px, transparent 1.5px);
-  background-size: 16px 16px;
+  background: radial-gradient(ellipse at 50% 0, #ffffffb5, transparent 70%),
+    color-mix(in srgb, var(--frame-trim), #f9f5ee 71%);
 }
 
-.theme-preview { padding: .65rem; border-radius: 1rem; }
+.theme-preview { padding: .8rem; border-radius: 1rem; }
 .theme-preview > div {
-  display: flex;
-  gap: .3rem;
-  padding: .35rem;
-  border: 3px solid var(--theme-border);
+  display: grid;
+  grid-template-columns: repeat(var(--preview-cols), var(--preview-size));
+  grid-auto-rows: calc(var(--preview-size) * 1.18);
+  gap: 2px;
+  padding: .45rem;
+  border: 5px solid var(--frame-edge);
   border-radius: .65rem;
   background: var(--theme-mat);
+  box-shadow: inset 0 0 0 2px var(--frame-trim);
 }
 .theme-preview span {
-  width: 1.35rem;
-  aspect-ratio: .82;
-  border-radius: .25rem;
-  background: var(--theme-card);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--frame-edge), var(--theme-mat) 30%);
 }
 
 .grid {
@@ -307,13 +314,14 @@ select { cursor: pointer; }
   gap: clamp(2px, .85cqw, 8px);
   width: min(100%, calc(var(--cols, 5) * min(8rem, 54rem / var(--rows, 5)) + 3rem));
   padding: clamp(5px, 3cqw, 24px);
-  border: clamp(5px, 1cqw, 10px) solid var(--theme-border);
+  border: clamp(7px, 1.35cqw, 14px) solid var(--frame-edge);
   border-radius: clamp(.75rem, 2cqw, 1.5rem);
   background-color: var(--theme-mat);
   background-image: radial-gradient(circle, color-mix(in srgb, var(--theme-dot), transparent 62%) .8px, transparent 1.1px);
   background-size: 13px 13px;
-  box-shadow: 0 10px 22px -14px var(--theme-border), inset 0 1px 5px rgba(0, 0, 0, .06);
+  box-shadow: 0 14px 28px -16px var(--frame-edge), inset 0 0 0 clamp(2px, .38cqw, 4px) var(--frame-trim);
 }
+.grid[data-shape="sunrise"] { grid-auto-rows: 1fr; }
 
 /* 칸 한 개 = 앞면(폴라로이드)과 뒷면(필름)을 가진 카드 */
 .cell {
@@ -349,11 +357,11 @@ select { cursor: pointer; }
 .back {
   display: grid;
   place-items: center;
-  background: var(--theme-card);
-  border: 1px solid color-mix(in srgb, var(--theme-dot), transparent 55%);
+  background: color-mix(in srgb, var(--frame-edge), var(--theme-mat) 70%);
+  border: 1px solid color-mix(in srgb, var(--frame-edge), transparent 75%);
 }
 .back::after { content: '+'; color: var(--theme-border); font-size: clamp(.55rem, 1.75cqw, .9rem); line-height: 1; }
-.cell:hover .back { background: var(--theme-background); }
+.cell:hover .back { background: color-mix(in srgb, var(--frame-edge), var(--theme-mat) 65%); }
 
 .front {
   transform: rotateY(180deg);
@@ -613,6 +621,10 @@ dialog::backdrop { background: rgba(20, 16, 12, .6); }
   .toolbar, .album-controls { gap: .25rem; }
   .toolbar .btn, .toolbar .view-btn { padding-inline: .55rem; }
   #album-select { min-width: 5.75rem; }
+}
+
+@media (max-width: 340px) {
+  .field-pair { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

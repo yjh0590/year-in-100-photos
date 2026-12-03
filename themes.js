@@ -9,14 +9,36 @@
     other: { label: '기타', border: '#745e36', background: '#efe9d8', mat: '#fdfaf2', card: '#eee7d6', dot: '#cabd98' },
   };
 
-  function applyTheme(element, { border, background, mat, card, dot }) {
+  const FRAME_COLORS = {
+    auto: { label: '모양에 맞게' },
+    berry: { label: '크랜베리', edge: '#b44059', trim: '#f3ae9c' },
+    evergreen: { label: '솔잎 초록', edge: '#28745d', trim: '#c3d19e' },
+    sunrise: { label: '해돋이 주황', edge: '#b95031', trim: '#ffd288' },
+    frost: { label: '눈꽃 파랑', edge: '#496fb0', trim: '#c2e3f5' },
+    lilac: { label: '라일락', edge: '#7b53a4', trim: '#e4c2f2' },
+  };
+
+  function frameColorOf(value) {
+    return Object.hasOwn(FRAME_COLORS, value) ? value : 'auto';
+  }
+
+  function frameTheme(category, color, automaticColor) {
+    const theme = THEMES[category];
+    const choice = frameColorOf(color);
+    const palette = FRAME_COLORS[choice === 'auto' ? automaticColor : choice];
+    return { ...theme, edge: palette?.edge || theme.border, trim: palette?.trim || theme.dot };
+  }
+
+  function applyTheme(element, { border, background, mat, card, dot, edge, trim }) {
     element.style.setProperty('--theme-border', border);
     element.style.setProperty('--theme-background', background);
     element.style.setProperty('--theme-mat', mat);
     element.style.setProperty('--theme-card', card);
     element.style.setProperty('--theme-dot', dot);
+    element.style.setProperty('--frame-edge', edge);
+    element.style.setProperty('--frame-trim', trim);
   }
 
-  if (typeof module === 'object') module.exports = { THEMES, applyTheme };
-  else window.Themes = { THEMES, applyTheme };
+  if (typeof module === 'object') module.exports = { THEMES, FRAME_COLORS, frameColorOf };
+  else window.Themes = { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme };
 })();

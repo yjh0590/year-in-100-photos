@@ -4,7 +4,7 @@
   const MAX_SIDE = 900;      // 저장할 사진의 긴 변(px)
   const BACKUP_NUDGE_DAYS = 14;
   const { SHAPES, MAX_SLOTS: MAX_CAPACITY, layoutOf } = window.Shapes;
-  const { THEMES, applyTheme } = window.Themes;
+  const { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme } = window.Themes;
 
   const $ = (sel) => document.querySelector(sel);
   const grid = $('#grid');
@@ -18,6 +18,7 @@
   const albumSelect = $('#album-select');
   const shapeSelect = $('#shape-select');
   const categorySelect = $('#category-select');
+  const frameColorSelect = $('#frame-color');
   const themePreview = $('#theme-preview');
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -96,14 +97,24 @@
     return Object.hasOwn(THEMES, saved) ? saved : 'personal';
   }
 
-  function activeSettings() {
-    return shared?.settings || { capacity: capacityOf(album), category: categoryOf(album), shape: shapeOf(album) };
+  function localSettings(name) {
+    return { capacity: capacityOf(name), category: categoryOf(name), shape: shapeOf(name),
+      frameColor: frameColorOf(localStorage.getItem('frame-color:' + name)) };
   }
 
-  function storeSettings(name, { capacity, category, shape }) {
+  function activeSettings() {
+    return shared?.settings || localSettings(album);
+  }
+
+  function albumTheme({ category, frameColor, shape }) {
+    return frameTheme(category, frameColor, SHAPES[shape]?.color);
+  }
+
+  function storeSettings(name, { capacity, category, shape, frameColor }) {
     localStorage.setItem('capacity:' + name, String(capacity));
     localStorage.setItem('category:' + name, category);
     localStorage.setItem('shape:' + name, shape);
+    localStorage.setItem('frame-color:' + name, frameColorOf(frameColor));
   }
 
   function mostCommonYear(list) {
@@ -404,7 +415,7 @@
     $('#count').textContent = `${list.length} / ${slots.length}장`;
     $('#progress').max = slots.length;
     $('#progress').value = list.length;
-    const theme = THEMES[activeSettings().category];
+    const theme = albumTheme(activeSettings());
     const name = activeName();
     applyTheme(document.documentElement, theme);
     $('#category-label').textContent = shared ? `${theme.label} · 공유 액자` : theme.label;
@@ -620,14 +631,14 @@
     const list = current();
     const slots = arrange(list);
     const title = `${name} 액자`;
-    const { shape, category } = activeSettings();
-    const theme = THEMES[category];
+    const settings = activeSettings();
+    const theme = albumTheme(settings);
     exporting = true;
     updateActions(list);
     say('액자 이미지를 만드는 중…');
     try {
       const file = await FrameImage.build({
-        layout: layoutOf(shape, slots.length),
+        layout: layoutOf(settings.shape, slots.length),
         slots,
         title,
         subtitle: `${theme.label} · ${list.length} / ${slots.length}장`,
@@ -692,7 +703,7 @@
     say('백업 파일을 만드는 중…');
     const names = shared ? [shared.name] : albumNames();
     const settings = shared ? { [shared.name]: shared.settings } : Object.fromEntries(names.map((a) => [
-      a, { shape: shapeOf(a), capacity: capacityOf(a), category: categoryOf(a) },
+      a, localSettings(a),
     ]));
     const photos = shared ? current() : all;
     const file = await Backup.toFile(photos, names, settings);
@@ -718,6 +729,7 @@
         capacity: existing ? capacityOf(name) : capacity,
         category: existing ? categoryOf(name) : Object.hasOwn(THEMES, saved.category) ? saved.category : 'personal',
         shape: existing ? shapeOf(name) : Object.hasOwn(SHAPES, saved.shape) ? saved.shape : shapeOf(name),
+        frameColor: existing ? localSettings(name).frameColor : frameColorOf(saved.frameColor),
       });
     }
     const accepted = [];
@@ -766,8 +778,8 @@
     $('#album-name').value = isNew ? '' : activeName();
     $('#album-name').required = isNew;
     categorySelect.value = isNew ? 'personal' : settings.category;
-    applyTheme(themePreview, THEMES[categorySelect.value]);
     shapeSelect.value = isNew ? 'square' : settings.shape;
+    frameColorSelect.value = isNew ? 'auto' : frameColorOf(settings.frameColor);
     const input = $('#capacity');
     input.min = Math.max(MIN_CAPACITY, photos);
     input.max = MAX_CAPACITY;
@@ -776,7 +788,24 @@
       ? `현재 사진 ${photos}장 · ${photos}–${MAX_CAPACITY}장 선택 가능`
       : `${MIN_CAPACITY}–${MAX_CAPACITY}장 선택 가능`;
     $('#settings-error').textContent = '';
+    renderSettingsPreview();
     settingsDialog.showModal();
+  }
+
+  function renderSettingsPreview() {
+    const shape = shapeSelect.value;
+    const requested = $('#capacity').valueAsNumber;
+    const capacity = validCapacity(requested) ? requested : MAX_CAPACITY;
+    const { cols, rows, slots } = layoutOf(shape, capacity);
+    applyTheme(themePreview, albumTheme({ shape, category: categorySelect.value, frameColor: frameColorSelect.value }));
+    const sample = themePreview.firstElementChild;
+    sample.style.setProperty('--preview-cols', cols);
+    sample.style.setProperty('--preview-size', `min(${9 / cols}rem, ${6 / rows}rem)`);
+    sample.replaceChildren(...slots.map(({ r, c }) => {
+      const cell = document.createElement('span');
+      cell.style.gridArea = `${r + 1} / ${c + 1}`;
+      return cell;
+    }));
   }
 
   settingsForm.addEventListener('submit', async (event) => {
@@ -793,7 +822,8 @@
     const capacity = $('#capacity').valueAsNumber;
     const list = creating ? [] : current();
     if (!validCapacity(capacity) || capacity < list.length) return;
-    const settings = { capacity, shape: shapeSelect.value, category: categorySelect.value };
+    const settings = { capacity, shape: shapeSelect.value, category: categorySelect.value,
+      frameColor: frameColorSelect.value };
     const adjusted = arrange(list, capacity).flatMap((photo, pos) =>
       Number.isInteger(photo?.pos) && photo.pos >= capacity ? [{ ...photo, pos }] : []);
     const save = settingsForm.querySelector('button[value=save]');
@@ -849,9 +879,19 @@
 
   document.querySelectorAll('.view-btn').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
-  shapeSelect.innerHTML = Object.entries(SHAPES).map(([key, s]) => `<option value="${key}">${s.name}</option>`).join('');
+  for (const season of ['12월 연말', '1월 신년', '기본 모양']) {
+    const group = document.createElement('optgroup');
+    group.label = season;
+    for (const [key, shape] of Object.entries(SHAPES)) {
+      if ((shape.season || '기본 모양') === season) group.append(new Option(shape.name, key));
+    }
+    shapeSelect.append(group);
+  }
   categorySelect.append(...Object.entries(THEMES).map(([key, { label }]) => new Option(label, key)));
-  categorySelect.addEventListener('change', () => applyTheme(themePreview, THEMES[categorySelect.value]));
+  frameColorSelect.append(...Object.entries(FRAME_COLORS).map(([key, { label }]) => new Option(label, key)));
+  for (const field of [categorySelect, shapeSelect, frameColorSelect, $('#capacity')]) {
+    field.addEventListener('input', renderSettingsPreview);
+  }
   $('#settings-btn').addEventListener('click', () => openSettings(false));
 
   albumSelect.addEventListener('change', () => {
