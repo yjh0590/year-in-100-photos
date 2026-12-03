@@ -29,9 +29,13 @@
 
 프로젝트 폴더에서 **Node.js 24 이상**으로 `npm start`를 실행한 뒤 `http://localhost:8000`을 엽니다. 추가 패키지나 빌드가 필요 없습니다. 개인 액자만 사용할 때는 정적 호스팅에서도 실행할 수 있습니다.
 
-외부 기기에 초대 링크를 보내려면 Node 서버를 HTTPS 주소로 호스팅합니다. 웹 앱과 `/api/`를 같은 주소에서 제공하고 `ALBUM_DATA_DIR`를 재배포 뒤에도 유지되는 저장 경로로 지정합니다. 서버 기본 주소는 `127.0.0.1:8000`이고, 호스팅 환경에서 외부 바인딩이 필요하면 `HOST=0.0.0.0`과 해당 서비스의 `PORT`를 설정합니다. SQLite 기본 파일은 `.album-data/albums.sqlite`이며 Git에서 제외됩니다.
+외부 기기에 초대 링크를 보내려면 Node 서버를 HTTPS로 호스팅하고 `ALBUM_DATA_DIR`를 재배포 뒤에도 유지되는 저장 경로로 지정합니다. 서버 기본 주소는 `127.0.0.1:8000`이고, 호스팅 환경에서 외부 바인딩이 필요하면 `HOST=0.0.0.0`과 해당 서비스의 `PORT`를 설정합니다. SQLite 기본 파일은 `.album-data/albums.sqlite`이며 Git에서 제외됩니다.
 
-공개 배포에서는 상태 확인 경로로 `/api/status`를 사용합니다. 영구 볼륨을 `/data`에 연결했다면 `ALBUM_DATA_DIR=/data`로 설정합니다. 테스트 주소에서 공유를 확인한 뒤 기존 공개 도메인을 새 서버에 연결하면 같은 주소에 저장된 개인 사진을 계속 볼 수 있습니다.
+상태 확인 경로는 `/api/status`입니다. 영구 볼륨을 `/data`에 연결했다면 `ALBUM_DATA_DIR=/data`로 설정합니다. 웹 앱과 API를 같은 주소에서 제공하는 경우 기본 설정으로 됩니다.
+
+GitHub Pages 주소를 유지하면서 API만 별도 서버에 올리려면 서버에 `ALBUM_WEB_ORIGIN=https://photos.oddz.click`을 지정합니다. `index.html`의 `shared-album.js` 스크립트에 있는 `data-album-api-origin`에는 API 서버의 HTTPS 주소를 넣습니다. 두 설정의 주소는 경로나 끝의 슬래시 없이 적습니다. 이 구성에서는 초대 링크도 기존 사이트 주소로 만들어집니다.
+
+Railway에서는 GitHub 저장소의 `main`을 배포하고 서비스에 볼륨을 연결합니다. 서버가 Railway의 볼륨 경로와 포트를 읽고 `photos.oddz.click`에서 오는 공유 요청을 허용합니다.
 
 - `app.js`는 사진·액자·화면 상태를 관리합니다.
 - `shapes.js`와 `frame-image.js`는 사진 배치를 만들고 내보낼 이미지를 그립니다.

@@ -35,6 +35,16 @@ function reply(res, status, value) {
   res.end(body);
 }
 
+function configuredWebOrigin(value) {
+  if (!value) return null;
+  const url = new URL(value);
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (value !== url.origin || (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:'))) {
+    throw new Error('ALBUM_WEB_ORIGIN must be an HTTPS origin, without a path or trailing slash.');
+  }
+  return url.origin;
+}
+
 async function readJson(req) {
   requireInput(req.headers['content-type']?.split(';')[0] === 'application/json');
   if (Number(req.headers['content-length']) > MAX_REQUEST_BYTES) throw new RequestError(413, 'album_too_large');
@@ -107,7 +117,11 @@ async function serveStatic(req, res, pathname) {
 }
 
 async function start() {
-  const directory = path.resolve(process.env.ALBUM_DATA_DIR || path.join(__dirname, '.album-data'));
+  const railway = Boolean(process.env.RAILWAY_PROJECT_ID);
+  const webOrigin = configuredWebOrigin(process.env.ALBUM_WEB_ORIGIN || (railway ? 'https://photos.oddz.click' : ''));
+  const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (railway && !volume) throw new Error('Attach a Railway volume before starting the shared album server.');
+  const directory = path.resolve(process.env.ALBUM_DATA_DIR || volume || path.join(__dirname, '.album-data'));
   await mkdir(directory, { recursive: true });
   const db = new DatabaseSync(path.join(directory, 'albums.sqlite'));
   db.exec(`
@@ -183,8 +197,16 @@ async function start() {
       const url = new URL(req.url, 'http://localhost');
       if (!url.pathname.startsWith('/api/')) return await serveStatic(req, res, url.pathname);
       const origin = req.headers.origin;
-      if (origin && origin !== `https://${req.headers.host}` && origin !== `http://${req.headers.host}`) {
+      if (webOrigin) res.setHeader('Vary', 'Origin');
+      const fromWebApp = Boolean(origin && origin === webOrigin);
+      if (origin && !fromWebApp && origin !== `https://${req.headers.host}` && origin !== `http://${req.headers.host}`) {
         throw new RequestError(403, 'wrong_origin');
+      }
+      if (fromWebApp) res.setHeader('Access-Control-Allow-Origin', webOrigin);
+      if (req.method === 'OPTIONS' && fromWebApp) {
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, If-None-Match');
+        return reply(res, 204);
       }
       if (req.method === 'GET' && url.pathname === '/api/status') {
         return reply(res, 200, { sharedAlbums: true });
@@ -244,7 +266,7 @@ async function start() {
       if (!res.headersSent && !res.destroyed) reply(res, err.status || 500, { error: err.status ? err.message : 'server_error' });
     }
   });
-  server.listen(Number(process.env.PORT || 8000), process.env.HOST || '127.0.0.1', () => {
+  server.listen(Number(process.env.PORT || 8000), process.env.HOST || (railway ? '0.0.0.0' : '127.0.0.1'), () => {
     console.log(`Album server listening on port ${server.address().port}`);
   });
 }

@@ -1,10 +1,23 @@
 (function () {
-  const api = new URL('api/', document.baseURI);
+  function apiUrl(configuredOrigin) {
+    if (!configuredOrigin) return new URL('api/', document.baseURI);
+    try {
+      const url = new URL(configuredOrigin);
+      const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (configuredOrigin !== url.origin || (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:'))) return null;
+      return new URL('/api/', url);
+    } catch {
+      return null;
+    }
+  }
+
+  const api = apiUrl(document.currentScript.dataset.albumApiOrigin);
 
   async function available() {
+    if (!api) return false;
     try {
       const response = await fetch(new URL('status', api), {
-        cache: 'no-store', signal: AbortSignal.timeout(4000),
+        cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(4000),
       });
       return response.ok && (await response.json()).sharedAlbums === true;
     } catch {
@@ -13,13 +26,14 @@
   }
 
   async function request(endpoint, { token, method = 'GET', body, version } = {}) {
+    if (!api) throw new Error('Shared album server is not configured');
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body) headers['Content-Type'] = 'application/json';
     if (version !== undefined) headers['If-None-Match'] = `"${version}"`;
     const response = await fetch(new URL(endpoint, api), {
       method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
-      signal: AbortSignal.timeout(45_000),
+      credentials: 'omit', signal: AbortSignal.timeout(45_000),
     });
     if (response.status === 304) return null;
     if (!response.ok) {
