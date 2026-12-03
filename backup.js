@@ -17,6 +17,7 @@
 
   function dataUrlToBlob(url) {
     const bin = atob(url.slice(IMAGE_PREFIX.length));
+    if (!bin.startsWith('\xff\xd8') || !bin.endsWith('\xff\xd9')) throw new Error('Invalid JPEG');
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new Blob([bytes], { type: 'image/jpeg' });
@@ -37,6 +38,12 @@
 
   const clampPct = (v) => Math.min(100, Math.max(0, Number(v)));
 
+  function validDate(value) {
+    if (typeof value !== 'string' || !TAKEN_RE.test(value)) return false;
+    const date = new Date(`${value}Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value;
+  }
+
   // 잘못된 파일이면 사용자에게 보여 줄 한국어 메시지로 Error를 던진다.
   async function parse(file) {
     let data;
@@ -54,10 +61,13 @@
     for (const p of data.photos) {
       const ok = p && typeof p.id === 'string' && p.id.length <= 64 &&
         typeof p.album === 'string' && ALBUM_RE.test(p.album) &&
-        typeof p.takenAt === 'string' && TAKEN_RE.test(p.takenAt) &&
+        validDate(p.takenAt) &&
         typeof p.image === 'string' && p.image.startsWith(IMAGE_PREFIX);
       if (!ok) { skipped++; continue; }
       try {
+        const blob = dataUrlToBlob(p.image);
+        const bitmap = await createImageBitmap(blob);
+        bitmap.close();
         photos.push({
           id: p.id,
           album: p.album,
@@ -67,7 +77,7 @@
           pos: Number.isInteger(p.pos) && p.pos >= 0 && p.pos < Shapes.MAX_SLOTS ? p.pos : undefined,
           crop: p.crop && Number.isFinite(p.crop.x) && Number.isFinite(p.crop.y)
             ? { x: clampPct(p.crop.x), y: clampPct(p.crop.y) } : undefined,
-          blob: dataUrlToBlob(p.image),
+          blob,
         });
       } catch (_) {
         skipped++;

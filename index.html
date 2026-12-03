@@ -7,20 +7,17 @@
   <meta name="description" content="간직하고 싶은 사진을 골라 나만의 액자 한 장을 만드세요.">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f7f5ed">
-  <link rel="manifest" href="manifest.webmanifest?v=1y1p-5">
+  <link rel="manifest" href="manifest.webmanifest?v=1y1p-6">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="1Y1P">
-  <link rel="stylesheet" href="style.css?v=1y1p-5">
+  <link rel="stylesheet" href="style.css?v=1y1p-6">
 </head>
 <body>
   <main>
     <header class="hero">
-      <div>
-        <h1>1Y<em>1P</em></h1>
-        <p>간직하고 싶은 순간을 골라, 나만의 액자 한 장으로.</p>
-      </div>
-      <img class="mascot" src="icons/mascot.png" alt="즉석사진을 든 카메라 캐릭터 찰칵이" width="400" height="367">
+      <h1>1Y<em>1P</em></h1>
+      <img class="mascot" src="icons/mascot.png" alt="" width="400" height="367">
     </header>
 
     <section class="workspace" aria-labelledby="album-title">
@@ -34,11 +31,11 @@
         <div class="actions">
           <button type="button" id="add-btn" class="btn primary" disabled><span aria-hidden="true">＋</span> 사진 넣기</button>
           <input id="file-input" type="file" accept="image/*" multiple hidden>
-          <button type="button" id="export-btn" class="btn" disabled>저장·공유</button>
+          <button type="button" id="export-btn" class="btn" disabled>이미지 저장</button>
           <details class="more" id="more">
             <summary class="btn icon-btn" aria-label="더보기" title="더보기">···</summary>
             <div class="menu">
-              <button type="button" id="invite-btn" disabled>함께 꾸미기</button>
+              <button type="button" id="invite-btn" hidden disabled>함께 꾸미기</button>
               <button type="button" id="select-delete-btn">선택 지우기</button>
               <button type="button" id="swap-btn">자리 바꾸기</button>
               <button type="button" id="show-btn">사진 돌려보기</button>
@@ -56,7 +53,7 @@
         <div class="album-controls">
           <select id="album-select" aria-label="내 액자" disabled></select>
           <button type="button" id="leave-shared" class="btn" hidden>내 액자로 돌아가기</button>
-          <button type="button" id="settings-btn" class="btn customize" disabled>액자 꾸미기</button>
+          <button type="button" id="settings-btn" class="btn customize" disabled>꾸미기</button>
         </div>
         <div class="views" role="group" aria-label="보기 방식">
           <button type="button" class="view-btn" data-view="frame" aria-pressed="true">액자</button>
@@ -86,8 +83,7 @@
       </div>
     </section>
 
-    <p class="privacy" id="private-note">개인 액자 사진은 이 브라우저에 저장됩니다. 넣을 때 위치 정보(EXIF)는 지워집니다.
-      <strong>더보기 → 백업 내보내기</strong>로 파일을 받아 둘 수 있어요.</p>
+    <p class="privacy" id="private-note">사진은 이 브라우저에 저장돼요. 더보기에서 백업할 수 있어요.</p>
     <p class="privacy" id="shared-note" hidden>공유 액자의 사진은 서버에 저장됩니다. 초대 링크가 있는 사람은 액자를 열고 편집할 수 있어요.</p>
   </main>
 
@@ -169,7 +165,7 @@
 
   <dialog id="export-dialog" class="sheet" aria-labelledby="export-title">
     <form method="dialog">
-      <h2 id="export-title">저장·공유</h2>
+      <h2 id="export-title">이미지 저장</h2>
       <label class="form-field">크기
         <select id="export-size">
           <option value="frame">액자 그대로</option>
@@ -214,14 +210,14 @@
     </div>
   </dialog>
 
-  <script src="exif.js?v=1y1p-5"></script>
-  <script src="store.js?v=1y1p-5"></script>
-  <script src="shapes.js?v=1y1p-5"></script>
-  <script src="themes.js?v=1y1p-5"></script>
-  <script src="frame-image.js?v=1y1p-5"></script>
-  <script src="backup.js?v=1y1p-5"></script>
-  <script src="slideshow.js?v=1y1p-5"></script>
-  <script src="shared-album.js?v=1y1p-5"></script>
-  <script src="app.js?v=1y1p-5"></script>
+  <script src="exif.js?v=1y1p-6"></script>
+  <script src="store.js?v=1y1p-6"></script>
+  <script src="shapes.js?v=1y1p-6"></script>
+  <script src="themes.js?v=1y1p-6"></script>
+  <script src="frame-image.js?v=1y1p-6"></script>
+  <script src="backup.js?v=1y1p-6"></script>
+  <script src="slideshow.js?v=1y1p-6"></script>
+  <script src="shared-album.js?v=1y1p-6"></script>
+  <script src="app.js?v=1y1p-6"></script>
 </body>
 </html>

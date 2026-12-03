@@ -42,6 +42,7 @@
   let exporting = false;
   let saving = false;
   let shared = null;
+  let sharingAvailable = false;
   let refreshing = false;
 
   // ---------- 데이터 ----------
@@ -256,10 +257,11 @@
     if (!shared && newIds.size) askPersist();
     render({ newIds });
 
-    const parts = [`${newIds.size}장을 넣었습니다.`];
+    const months = photosByMonth(pending).flatMap((photos, month) => photos.length ? [`${month + 1}월 ${photos.length}장`] : []);
+    const parts = months.length ? [`추가됨 · ${months.join(' · ')}`] : [];
     if (files.length > room) parts.push(`자리가 모자라 ${files.length - room}장은 넣지 않았습니다.`);
     if (failed) parts.push(`${failed}장은 열 수 없는 형식이었습니다.`);
-    if (current().length === capacity) parts.push('액자가 다 찼습니다. 저장·공유해 보세요.');
+    if (current().length === capacity) parts.push('액자가 다 찼습니다.');
     say(parts.join(' '));
   }
 
@@ -403,7 +405,8 @@
     albumSelect.disabled = busy;
     $('#leave-shared').disabled = busy || exporting;
     $('#settings-btn').disabled = busy;
-    $('#invite-btn').disabled = busy || !activeName();
+    $('#invite-btn').hidden = !sharingAvailable && !shared;
+    $('#invite-btn').disabled = busy || !activeName() || (!sharingAvailable && !shared);
     exportBtn.disabled = exporting || busy || list.length === 0;
     $('#show-btn').disabled = busy || list.length === 0;
     swapBtn.disabled = busy || list.length === 0;
@@ -654,21 +657,22 @@
   }
 
   // 휴대폰에서는 공유 시트(사진 앱 저장, 메신저 보내기), 그 밖에는 내려받기.
-  async function deliver(file, firstTry, title) {
+  async function deliver(file, firstTry, title, skipped) {
+    const warning = skipped ? ` 손상된 사진 ${skipped}장을 제외했습니다.` : '';
     const touch = matchMedia('(pointer: coarse)').matches;
     if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title });
-        say('공유 창에서 "이미지 저장"을 누르면 사진 앱에 들어갑니다.');
+        say(`공유 창에서 이미지를 저장하거나 보낼 수 있어요.${warning}`);
         return;
       } catch (err) {
         if (err.name === 'AbortError') { say('공유를 취소했습니다.'); return; }
         // 이미지를 만드는 사이 버튼을 누른 효력이 끝나면 공유가 막힌다. 한 번 더 누르게 한다.
         if (err.name === 'NotAllowedError' && firstTry) {
           if (title === `${activeName()} ${view === 'month' ? '달력' : '액자'}`) {
-            readyFile = { file, title };
+            readyFile = { file, title, skipped };
             exportBtn.textContent = '눌러서 공유하기';
-            say('이미지가 준비됐습니다. 버튼을 한 번 더 눌러 주세요.');
+            say(`이미지가 준비됐습니다. 버튼을 한 번 더 눌러 주세요.${warning}`);
             return;
           }
         }
@@ -676,7 +680,7 @@
       }
     }
     download(file);
-    say('이미지를 저장했습니다. 위치 정보는 들어 있지 않습니다.');
+    say(`이미지를 저장했습니다.${warning}`);
   }
 
   async function exportImage(size, format) {
@@ -692,18 +696,17 @@
     updateActions(list);
     say('액자 이미지를 만드는 중…');
     try {
-      const file = await FrameImage.build({
+      const { file, skipped } = await FrameImage.build({
         layout: calendar ? layoutOf('calendar', MAX_CAPACITY) : layoutOf(settings.shape, slots.length),
         slots,
         title,
-        subtitle: `${slots.filter(Boolean).length} / ${slots.length}장`,
         theme,
         size,
         format,
         fileTag: name.replace(/[^0-9A-Za-z가-힣_-]/g, '_'),
         shortDate,
       });
-      await deliver(file, true, title);
+      await deliver(file, true, title, skipped);
     } finally {
       exporting = false;
       updateActions();
@@ -726,9 +729,9 @@
 
   exportBtn.addEventListener('click', () => {
     if (readyFile) {
-      const { file, title } = readyFile;
+      const { file, title, skipped } = readyFile;
       resetExport();
-      deliver(file, false, title);
+      deliver(file, false, title, skipped);
       return;
     }
     const size = $('#export-size');
@@ -771,7 +774,9 @@
 
   async function restoreBackup(file) {
     const data = await Backup.parse(file);
-    if (!data.albums.length && !data.photos.length) throw new Error('백업 파일에 액자가 없습니다.');
+    if (!data.albums.length && !data.photos.length) {
+      throw new Error(data.skipped ? '복원할 수 있는 사진이 없습니다.' : '백업 파일에 액자가 없습니다.');
+    }
     if (!confirm(`백업에 있는 액자와 사진 ${data.photos.length}장을 불러올까요? 같은 사진은 백업 내용으로 바뀝니다.`)) return;
 
     const byId = new Map(all.map((p) => [p.id, p]));
@@ -1091,7 +1096,7 @@
     const available = await SharedAlbum.available();
     if (check !== inviteCheck || !inviteDialog.open) return;
     inviteAction.disabled = !available;
-    inviteStatus.textContent = available ? '' : '공유 서버에 연결할 수 없습니다. 액자 이미지는 저장·공유에서 보낼 수 있어요.';
+    inviteStatus.textContent = available ? '' : '공유 서버에 연결할 수 없습니다. 이미지를 저장해 보낼 수 있어요.';
   });
 
   inviteAction.addEventListener('click', async () => {
@@ -1253,6 +1258,10 @@
     }
     selectAlbum(album, false);
     render();
+    SharedAlbum.available().then((available) => {
+      sharingAvailable = available;
+      updateActions();
+    });
     const token = SharedAlbum.token();
     if (token) {
       await openInvite(token);

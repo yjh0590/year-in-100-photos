@@ -42,15 +42,15 @@ main {
 }
 
 .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(6.5rem, 24vw, 15rem);
+  display: flex;
   align-items: center;
-  gap: clamp(.35rem, 3vw, 2rem);
-  padding: clamp(1.25rem, 3vw, 2.75rem) clamp(1.25rem, 4vw, 3.5rem);
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .35rem clamp(1rem, 4vw, 2rem);
   background: radial-gradient(ellipse at 84% 40%, #fff8e7 0%, transparent 53%),
     linear-gradient(115deg, #f9e6d8, #f5eedb 54%, #e7eee1);
   border: 1px solid #fffaf2;
-  border-radius: clamp(1.8rem, 5vw, 3rem);
+  border-radius: var(--round-panel);
   box-shadow: 0 14px 32px -25px #936851;
 }
 
@@ -58,14 +58,13 @@ main {
   margin: 0;
   font-family: var(--serif);
   font-weight: 700;
-  font-size: clamp(2rem, 6vw, 4.25rem);
+  font-size: clamp(2rem, 4vw, 3.2rem);
   line-height: 1.12;
   letter-spacing: -.055em;
 }
 
 .hero h1 em { color: #9e453c; font-style: italic; }
-.hero p { margin: .8rem 0 0; color: #435640; font-size: clamp(.83rem, 2vw, 1.05rem); word-break: keep-all; }
-.mascot { width: 100%; height: auto; max-height: 12rem; object-fit: contain; filter: drop-shadow(0 9px 12px #5c69512c); }
+.mascot { width: clamp(3.5rem, 9vw, 5.5rem); height: auto; }
 
 .workspace {
   margin-top: 1.25rem;
@@ -189,7 +188,7 @@ select { cursor: pointer; }
   cursor: pointer;
 }
 .menu > button:hover { background: var(--wall); }
-.menu > button:disabled { opacity: .4; cursor: not-allowed; background: none; }
+.menu > button:disabled { display: none; }
 .menu .danger { color: var(--accent); }
 
 /* 달마다 넣은 사진 수 */

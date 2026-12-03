@@ -46,7 +46,7 @@
     ctx.restore();
   }
 
-  async function drawFrame(ctx, { layout, slots, title, subtitle, shortDate, theme }) {
+  async function drawFrame(ctx, { layout, slots, title, shortDate, theme }) {
     const { W, H } = frameSize(layout);
     const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif');
     fillRounded(ctx, 0, 0, W, H, 60, theme.edge);
@@ -63,20 +63,22 @@
       });
     }
 
+    let skipped = 0;
     for (let i = 0; i < layout.slots.length; i++) {
       const { r, c } = layout.slots[i];
       const x = FRAME + MAT + c * (CELL_W + GAP);
       const y = FRAME + MAT + r * (CELL_H + GAP);
       const p = slots[i];
+      const bmp = p ? await createImageBitmap(p.blob).catch(() => null) : null;
+      if (p && !bmp) skipped++;
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,.18)';
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 2;
-      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, p ? '#ffffff' : theme.card);
+      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, bmp ? '#ffffff' : theme.card);
       ctx.restore();
-      if (!p) continue;
+      if (!bmp) continue;
 
-      const bmp = await createImageBitmap(p.blob);
       const side = CELL_W - PAD * 2;
       ctx.save();
       ctx.beginPath();
@@ -99,7 +101,8 @@
     ctx.fillText(title, W / 2, H - FRAME - MAT + 30, W - 2 * FRAME - MAT);
     ctx.fillStyle = '#6f675c';
     ctx.font = `26px ${serif}`;
-    ctx.fillText(subtitle, W / 2, H - FRAME - MAT + 80);
+    ctx.fillText(`${slots.filter(Boolean).length - skipped} / ${slots.length}장`, W / 2, H - FRAME - MAT + 80);
+    return skipped;
   }
 
   // 브라우저가 기본으로 붙이는 해상도 대신 인쇄용 JPEG/PNG에 240 ppi를 기록한다.
@@ -166,7 +169,7 @@
       ctx.translate((canvas.width - W * k) / 2, (canvas.height - H * k) / 2);
       ctx.scale(k, k);
     }
-    await drawFrame(ctx, opts);
+    const skipped = await drawFrame(ctx, opts);
 
     const type = TYPES[opts.format];
     let blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.92));
@@ -174,7 +177,8 @@
     if (paper && opts.format !== 'webp') blob = await setPrintDensity(blob, opts.format);
     const suffix = opts.size === 'frame' ? '' : `-${opts.size}`;
     const extension = opts.format === 'jpeg' ? 'jpg' : opts.format;
-    return new File([blob], `year-in-a-frame-${opts.fileTag}${suffix}.${extension}`, { type });
+    const file = new File([blob], `year-in-a-frame-${opts.fileTag}${suffix}.${extension}`, { type });
+    return { file, skipped };
   }
 
   function supportsWebP() {
