@@ -16,8 +16,8 @@
   const fileInput = $('#file-input');
   const notice = $('#notice');
   const detail = $('#detail');
-  const albumSelect = $('#album-select');
-  const shapeSelect = $('#shape-select');
+  const albumList = $('#album-list');
+  const shapePicker = $('#shape-picker');
   const frameColorSelect = $('#frame-color');
   const themePreview = $('#theme-preview');
   const settingsDialog = $('#settings-dialog');
@@ -297,6 +297,16 @@
     return btn;
   }
 
+  // 도형 윤곽을 채우는 장식 칸. 사진은 들어가지 않는다.
+  function decorCell(r, c, index) {
+    const cell = document.createElement('span');
+    cell.className = 'decor';
+    cell.setAttribute('aria-hidden', 'true');
+    cell.style.gridArea = `${r + 1} / ${c + 1}`;
+    cell.style.setProperty('--icon', Pixels.url(Pixels.decorIcon(index)));
+    return cell;
+  }
+
   function renderFrame(slots, newIds) {
     const { shape } = activeSettings();
     const layout = layoutOf(shape, slots.length);
@@ -324,6 +334,7 @@
       }
       grid.appendChild(cell);
     });
+    layout.decor.forEach(({ r, c }, i) => grid.appendChild(decorCell(r, c, i)));
     if (flip) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         grid.querySelectorAll('.cell[data-id]:not(.filled)').forEach((c) => c.classList.add('filled'));
@@ -385,24 +396,43 @@
     $('#bars').style.setProperty('--target', target / top);
   }
 
+  function albumChip(label, value, icon, extra = '') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `album-chip${extra}`;
+    btn.dataset.album = value;
+    btn.style.setProperty('--icon', Pixels.url(icon));
+    btn.append(Object.assign(document.createElement('span'), { className: 'chip-icon' }), label);
+    return btn;
+  }
+
   function renderAlbumSelect() {
-    const names = albumNames();
-    albumSelect.replaceChildren(...names.map((name) => new Option(name, name)));
-    const links = recentInvites();
-    if (links.length) {
-      const group = document.createElement('optgroup');
-      group.label = '공유 액자';
-      group.append(...links.map(({ name, token }) => new Option(name, `share:${token}`)));
-      albumSelect.append(group);
+    // 이웃한 액자끼리 아이콘이 겹치지 않도록 목록 순서대로 돌려 붙인다.
+    const chips = albumNames().map((name, i) => {
+      const chip = albumChip(name, name, Pixels.NAMES[i % Pixels.NAMES.length]);
+      chip.setAttribute('aria-pressed', String(name === album));
+      return chip;
+    });
+    for (const { name, token } of recentInvites()) {
+      const chip = albumChip(name, `share:${token}`, 'cloud', ' shared');
+      chip.title = '공유 액자';
+      chip.setAttribute('aria-label', `${name} (공유 액자)`);
+      chips.push(chip);
     }
-    albumSelect.append(new Option('+ 새 액자 만들기', ''));
-    albumSelect.value = album;
+    chips.push(albumChip('새 액자', '', 'sparkle', ' add'));
+    albumList.replaceChildren(...chips);
+    // 페이지는 그대로 두고 목록 안에서만 지금 액자가 보이게 스크롤한다.
+    const active = albumList.querySelector('[aria-pressed="true"]');
+    if (active) {
+      albumList.scrollTo({ left: active.offsetLeft - (albumList.clientWidth - active.offsetWidth) / 2,
+        top: active.offsetTop - (albumList.clientHeight - active.offsetHeight) / 2 });
+    }
   }
 
   function updateActions(list = current()) {
     const busy = importing || saving;
     addBtn.disabled = busy;
-    albumSelect.disabled = busy;
+    albumList.inert = busy;
     $('#leave-shared').disabled = busy || exporting;
     $('#settings-btn').disabled = busy;
     $('#invite-btn').hidden = !sharingAvailable && !shared;
@@ -447,7 +477,7 @@
     $('#private-note').hidden = Boolean(shared);
     $('#shared-note').hidden = !shared;
     $('#leave-shared').hidden = !shared;
-    albumSelect.hidden = Boolean(shared);
+    albumList.hidden = Boolean(shared);
     updateActions(list);
     $('#finish-swap').hidden = !swapping;
     swapBtn.textContent = swapping ? '자리 바꾸기 끝내기' : '자리 바꾸기';
@@ -838,7 +868,7 @@
     $('#name-field').hidden = !isNew;
     $('#album-name').value = isNew ? '' : activeName();
     $('#album-name').required = isNew;
-    shapeSelect.value = isNew ? 'square' : settings.shape;
+    settingsForm.elements.shape.value = isNew ? 'square' : settings.shape;
     frameColorSelect.value = isNew ? 'auto' : frameColorOf(settings.frameColor);
     const input = $('#capacity');
     input.value = isNew ? MAX_CAPACITY : settings.capacity;
@@ -848,10 +878,11 @@
   }
 
   function renderSettingsPreview() {
-    const shape = shapeSelect.value;
+    const shape = settingsForm.elements.shape.value;
     const capacity = normalizeCapacity(Number($('#capacity').value));
-    $('#capacity-hint').textContent = `도형에 매달 ${capacity / MONTHS}장씩 배정합니다.`;
-    const { cols, rows, slots } = layoutOf(shape, capacity);
+    const { cols, rows, slots, decor } = layoutOf(shape, capacity);
+    $('#capacity-hint').textContent = decor.length ? `모양을 채우는 장식 칸 ${decor.length}개가 함께 들어가요.` : '';
+    renderShapeThumbs(capacity);
     applyTheme(themePreview, albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
       frameColor: frameColorSelect.value }));
     const sample = themePreview.firstElementChild;
@@ -861,7 +892,20 @@
       const cell = document.createElement('span');
       cell.style.gridArea = `${r + 1} / ${c + 1}`;
       return cell;
-    }));
+    }), ...decor.map(({ r, c }, i) => decorCell(r, c, i)));
+  }
+
+  // 모양 타일마다 지금 사진 수로 배치한 모습을 작은 그림으로 보여 준다.
+  let thumbCapacity = 0;
+  function renderShapeThumbs(capacity) {
+    if (capacity === thumbCapacity) return;
+    thumbCapacity = capacity;
+    for (const thumb of shapePicker.querySelectorAll('.shape-thumb')) {
+      const { cols, rows, slots, decor } = layoutOf(thumb.dataset.shape, capacity);
+      const rect = ({ r, c }, cls) => `<rect class="${cls}" x="${c * 1.2}" y="${r * 1.2}" width="1" height="1" rx=".2"/>`;
+      thumb.innerHTML = `<svg viewBox="-.2 -.2 ${cols * 1.2 + .2} ${rows * 1.2 + .2}" aria-hidden="true">`
+        + slots.map((p) => rect(p, 'slot')).join('') + decor.map((p) => rect(p, 'deco')).join('') + '</svg>';
+    }
   }
 
   settingsForm.addEventListener('submit', async (event) => {
@@ -878,7 +922,7 @@
     const capacity = Number($('#capacity').value);
     const list = creating ? [] : current();
     if (!FRAME_CAPACITIES.includes(capacity)) return;
-    const settings = { capacity, shape: shapeSelect.value, category: creating ? 'personal' : activeSettings().category,
+    const settings = { capacity, shape: settingsForm.elements.shape.value, category: creating ? 'personal' : activeSettings().category,
       frameColor: frameColorSelect.value };
     const adjusted = capacity === activeSettings().capacity ? [] : list
       .filter((photo) => Number.isInteger(photo.pos)).map((photo) => ({ ...photo, pos: undefined }));
@@ -935,34 +979,38 @@
 
   document.querySelectorAll('.view-btn').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
-  for (const season of ['12월 연말', '1월 신년', '기본 모양']) {
-    const group = document.createElement('optgroup');
-    group.label = season;
+  for (const season of ['기본 모양', '12월 연말', '1월 신년']) {
+    const heading = Object.assign(document.createElement('p'), { className: 'shape-season', textContent: season });
+    shapePicker.append(heading);
     for (const [key, shape] of Object.entries(SHAPES)) {
-      if ((shape.season || '기본 모양') === season) group.append(new Option(shape.name, key));
+      if ((shape.season || '기본 모양') !== season) continue;
+      const tile = document.createElement('label');
+      tile.className = 'shape-tile';
+      tile.innerHTML = `<input type="radio" name="shape" value="${key}"><span class="shape-thumb" data-shape="${key}"></span>`
+        + `<span class="shape-name">${shape.name}</span>`;
+      shapePicker.append(tile);
     }
-    shapeSelect.append(group);
   }
   $('#capacity').append(...FRAME_CAPACITIES.map((n) => new Option(`${n}장 · 월 ${n / MONTHS}장`, n)));
   frameColorSelect.append(...Object.entries(FRAME_COLORS).map(([key, { label }]) => new Option(label, key)));
-  for (const field of [shapeSelect, frameColorSelect, $('#capacity')]) {
+  for (const field of [shapePicker, frameColorSelect, $('#capacity')]) {
     field.addEventListener('input', renderSettingsPreview);
   }
   $('#settings-btn').addEventListener('click', () => openSettings(false));
 
-  albumSelect.addEventListener('change', () => {
-    if (!albumSelect.value) {
-      albumSelect.value = album;
+  albumList.addEventListener('click', (event) => {
+    const value = event.target.closest('.album-chip')?.dataset.album;
+    if (value === undefined) return;
+    if (!value) {
       openSettings(true);
       return;
     }
-    if (albumSelect.value.startsWith('share:')) {
-      const token = albumSelect.value.slice(6);
-      albumSelect.value = album;
-      openInvite(token);
+    if (value.startsWith('share:')) {
+      openInvite(value.slice(6));
       return;
     }
-    selectAlbum(albumSelect.value);
+    if (value === album) return;
+    selectAlbum(value);
     say(`"${album}" 액자입니다.`);
   });
 

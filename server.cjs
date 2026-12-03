@@ -15,7 +15,7 @@ let uploadsInProgress = 0;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const STATIC = new Set(['index.html', 'style.css', 'manifest.webmanifest', 'app.js', 'sw.js', 'exif.js',
-  'store.js', 'shapes.js', 'themes.js', 'frame-image.js', 'backup.js', 'slideshow.js', 'shared-album.js',
+  'store.js', 'shapes.js', 'pixels.js', 'themes.js', 'frame-image.js', 'backup.js', 'slideshow.js', 'shared-album.js',
   'icons/mascot.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']);
 
 class RequestError extends Error {

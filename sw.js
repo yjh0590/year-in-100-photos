@@ -2,10 +2,10 @@
 // 늘 네트워크를 먼저 시도하고, 연결이 없을 때만 저장해 둔 파일을 쓴다(배포하면 바로 새 버전).
 // 사진은 IndexedDB에 있으므로 여기서 다루지 않는다.
 // index.html의 파일 URL 버전과 함께 올린다.
-const ASSET_VERSION = '1y1p-7';
+const ASSET_VERSION = '1y1p-9';
 const CACHE = `year-in-a-frame-shell-${ASSET_VERSION}`;
 const VERSIONED_ASSETS = [
-  './style.css', './app.js', './exif.js', './store.js', './shapes.js', './themes.js',
+  './style.css', './app.js', './exif.js', './store.js', './shapes.js', './pixels.js', './themes.js',
   './frame-image.js', './backup.js', './slideshow.js', './manifest.webmanifest', './shared-album.js',
 ].map((path) => `${path}?v=${ASSET_VERSION}`);
 const SHELL = [

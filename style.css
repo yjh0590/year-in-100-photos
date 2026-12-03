@@ -163,7 +163,54 @@ select, .form-field input {
 }
 select { cursor: pointer; }
 .album-controls { flex-wrap: wrap; min-width: 0; }
-#album-select { min-width: 7rem; width: clamp(7rem, 24vw, 12rem); border-radius: var(--pill); }
+
+/* 액자 목록: 픽셀 아이콘을 단 칩 */
+.album-list {
+  position: relative;
+  display: flex;
+  gap: .4rem;
+  max-width: min(100%, 40rem);
+  padding: .15rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.album-list::-webkit-scrollbar { display: none; }
+.album-list[inert] { opacity: .5; }
+.album-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.6rem;
+  padding: 0 .95rem 0 .55rem;
+  border: 1px solid #efe4dc;
+  border-radius: var(--pill);
+  background: #fffdfa;
+  color: var(--wall-ink);
+  cursor: pointer;
+  font-size: .86rem;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color .15s ease-out;
+}
+.album-chip:hover { background: #fff6f8; }
+.album-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip-icon {
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--icon) center / 72% no-repeat, #fff0f3;
+  image-rendering: pixelated;
+}
+.album-chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--frame-edge), white 55%);
+  background: color-mix(in srgb, var(--frame-trim), white 58%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-edge), transparent 70%);
+}
+.album-chip[aria-pressed="true"] .chip-icon { background-color: #fff; }
+.album-chip.shared .chip-icon { background-color: #eaf5fd; }
+.album-chip.add { border-style: dashed; border-color: #e7b7c6; color: #b44f70; }
+.album-chip.add .chip-icon { background-color: transparent; }
 
 .views { display: flex; gap: .18rem; padding: .2rem; background: var(--theme-mat); border-radius: var(--pill); }
 .view-btn { min-height: 2.3rem; border-color: transparent; color: var(--muted); }
@@ -317,21 +364,71 @@ select { cursor: pointer; }
   border-radius: 2px;
   background: color-mix(in srgb, var(--frame-edge), var(--theme-mat) 30%);
 }
+.theme-preview .decor { aspect-ratio: auto; border-radius: 2px; background: var(--icon) center / 80% auto no-repeat, #ffe1e9; box-shadow: none; }
+
+/* 모양 고르기: 지금 사진 수로 배치한 미리보기 타일 */
+.shape-field { margin: 0; padding: 0; border: 0; }
+.shape-field legend { padding: 0; margin-bottom: .35rem; }
+.shape-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
+  gap: .4rem;
+  padding: .15rem;
+}
+.shape-season { grid-column: 1 / -1; margin: .3rem 0 0; color: var(--muted); font-size: .74rem; font-weight: 700; }
+.shape-season:first-child { margin-top: 0; }
+.shape-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  padding: .5rem .3rem .4rem;
+  border: 1px solid #efe4dc;
+  border-radius: .9rem;
+  background: #fffdfa;
+  cursor: pointer;
+  transition: background-color .15s ease-out;
+}
+.shape-tile:hover { background: #fff6f8; }
+.shape-tile input { position: absolute; opacity: 0; pointer-events: none; }
+.shape-tile:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shape-tile:has(:checked) {
+  border-color: color-mix(in srgb, var(--frame-edge), white 40%);
+  background: color-mix(in srgb, var(--frame-trim), white 62%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-edge), transparent 60%);
+}
+.shape-thumb { display: grid; place-items: center; width: 100%; height: 2.6rem; }
+.shape-thumb svg { max-width: 2.9rem; max-height: 2.6rem; }
+.shape-thumb .slot { fill: color-mix(in srgb, var(--frame-edge), white 30%); }
+.shape-thumb .deco { fill: #ffa3bd; }
+.shape-name { color: var(--wall-ink); font-size: .72rem; font-weight: 650; line-height: 1.2; text-align: center; word-break: keep-all; }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: clamp(2px, .85cqw, 8px);
-  width: min(100%, calc(var(--cols, 5) * min(8rem, 54rem / var(--rows, 5)) + 3rem));
+  --cell: min(8rem, 54rem / var(--rows, 5));
+  width: min(100%, calc(var(--cols, 5) * var(--cell) + 3rem));
   padding: clamp(5px, 3cqw, 24px);
   border: clamp(7px, 1.35cqw, 14px) solid var(--frame-edge);
   border-radius: clamp(.75rem, 2cqw, 1.5rem);
   background-color: var(--theme-mat);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--theme-dot), transparent 62%) .8px, transparent 1.1px);
-  background-size: 13px 13px;
+  /* 픽셀 아이콘 무늬를 바탕색으로 옅게 덮는다 */
+  background-image: linear-gradient(color-mix(in srgb, var(--theme-mat), transparent 30%) 0 0), var(--pixel-pattern, none);
+  background-size: auto, clamp(48px, 9cqw, 96px);
+  image-rendering: pixelated;
   box-shadow: 0 14px 28px -16px var(--frame-edge), inset 0 0 0 clamp(2px, .38cqw, 4px) var(--frame-trim);
 }
 .grid[data-shape="sunrise"] { grid-auto-rows: 1fr; }
+
+/* 도형 윤곽을 채우는 장식 칸 */
+.decor {
+  aspect-ratio: .82;
+  border-radius: clamp(3px, .85cqw, 10px);
+  background: var(--icon) center / 62% auto no-repeat, color-mix(in srgb, var(--frame-trim), white 45%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-edge), transparent 82%);
+  image-rendering: pixelated;
+}
 
 /* 칸 한 개 = 앞면(폴라로이드)과 뒷면(필름)을 가진 카드 */
 .cell {
@@ -565,10 +662,9 @@ dialog::backdrop { background: rgba(20, 16, 12, .6); }
 .sheet form { display: grid; gap: .85rem; }
 .form-field { display: grid; gap: .35rem; min-width: 0; color: var(--muted); font-size: .85rem; }
 .form-field input, .form-field select { width: 100%; font-size: 1rem; }
-.field-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: .75rem; }
 .sheet-note, .form-error { margin: 0; font-size: .82rem; color: var(--muted); }
 .form-error { color: var(--accent); }
-.form-error:empty { display: none; }
+.form-error:empty, .sheet-note:empty { display: none; }
 
 /* 1년 돌려보기 */
 .show {
@@ -625,7 +721,60 @@ dialog::backdrop { background: rgba(20, 16, 12, .6); }
 .show-controls button:focus-visible { outline: 2px solid var(--mat); outline-offset: 2px; }
 .show-count { min-width: 5rem; text-align: center; font-variant-numeric: tabular-nums; color: #c9c2b6; font-size: .9rem; }
 
+/* PC: 왼쪽에 액자 목록과 버튼, 오른쪽에 액자. 액자는 한 화면 높이에 들어오게 칸 크기를 맞춘다. */
+@media (min-width: 1000px) {
+  main { max-width: 1320px; }
+  .workspace {
+    display: grid;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: start;
+  }
+  .side {
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    gap: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+  .work-head { flex-direction: column; align-items: stretch; }
+  progress { width: 100%; }
+  .actions { display: grid; grid-template-columns: 1fr auto; }
+  #add-btn { grid-column: 1 / -1; }
+  .toolbar, .album-controls { flex-direction: column; align-items: stretch; }
+  .toolbar { margin-top: 0; }
+  .album-list { flex-direction: column; max-width: none; max-height: 40vh; overflow: auto; }
+  .views .view-btn { flex: 1; }
+  .grid { --cell: min(7.5rem, (100dvh - 12rem) * .75 / var(--rows, 5)); }
+}
+
+/* 모바일: 자주 쓰는 버튼은 엄지가 닿는 아래쪽에 고정한다. */
 @media (max-width: 640px) {
+  body { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  main { padding-bottom: 1.5rem; }
+  .hero { padding: .45rem 1rem; }
+  .hero h1 { font-size: 1.75rem; }
+  .workspace { margin-top: .75rem; padding: .75rem; }
+  .actions {
+    position: fixed;
+    z-index: 20;
+    left: .75rem;
+    right: .75rem;
+    bottom: calc(.75rem + env(safe-area-inset-bottom));
+    flex-wrap: nowrap;
+    padding: .4rem;
+    border: 1px solid #eee6da;
+    border-radius: var(--pill);
+    background: #fffdfaf2;
+    box-shadow: 0 10px 28px -14px #755b4573;
+  }
+  #add-btn { flex: 1; }
+  .menu { top: auto; bottom: calc(100% + 12px); }
+  .toolbar { margin-top: .75rem; padding: .4rem; row-gap: .4rem; }
+  .album-controls { display: contents; }
+  .album-list { flex: 1 1 100%; max-width: none; }
+  .views { margin-left: auto; }
   .btn, .view-btn { padding: 0 .8rem; }
   .icon-btn { padding: 0; }
   .bar-m { font-size: .62rem; }
@@ -638,11 +787,9 @@ dialog::backdrop { background: rgba(20, 16, 12, .6); }
 @media (max-width: 460px) {
   .toolbar, .album-controls { gap: .25rem; }
   .toolbar .btn, .toolbar .view-btn { padding-inline: .55rem; }
-  #album-select { min-width: 5.75rem; }
 }
 
 @media (max-width: 340px) {
-  .field-pair { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

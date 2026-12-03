@@ -33,16 +33,8 @@
     fillRounded(ctx, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2, 34, theme.mat);
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = theme.dot;
-    ctx.globalAlpha = .45;
-    ctx.beginPath();
-    for (let y = FRAME + 22; y < height - FRAME; y += 44) {
-      for (let x = FRAME + 22; x < width - FRAME; x += 44) {
-        ctx.moveTo(x + 1.7, y);
-        ctx.arc(x, y, 1.7, 0, Math.PI * 2);
-      }
-    }
-    ctx.fill();
+    // 제목이 잘 읽히도록 아래 캡션 자리는 무늬를 비운다.
+    Pixels.drawPattern(ctx, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2 - CAPTION, 240, .3);
     ctx.restore();
   }
 
@@ -93,6 +85,14 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(shortDate(p.takenAt), x + CELL_W / 2, y + PAD + side + (CELL_H - PAD - side) / 2);
     }
+
+    layout.decor.forEach(({ r, c }, i) => {
+      const x = FRAME + MAT + c * (CELL_W + GAP);
+      const y = FRAME + MAT + r * (CELL_H + GAP);
+      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, theme.trim);
+      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, 'rgba(255,255,255,.45)'); // 화면의 장식 칸 색과 맞춘다
+      Pixels.draw(ctx, Pixels.decorIcon(i), x + CELL_W * .2, y + (CELL_H - CELL_W * .6) / 2, CELL_W * .6);
+    });
 
     ctx.fillStyle = theme.border;
     ctx.textAlign = 'center';
