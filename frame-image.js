@@ -8,6 +8,62 @@
   const TYPES = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
   const CELL_W = 180, CELL_H = 220, GAP = 22, MAT = 110, FRAME = 40, CAPTION = 150, PAD = 12;
+  // 사진 배치와 무관하게 미리보기와 저장 이미지에 같은 윤곽을 그린다.
+  const MOTIFS = {
+    square: ['M19 12H81Q88 12 88 19V81Q88 88 81 88H19Q12 88 12 81V19Q12 12 19 12Z'],
+    heart: ['M50 87C43 82 12 61 12 38C12 16 37 11 50 30C63 11 88 16 88 38C88 61 57 82 50 87Z'],
+    circle: ['M50 12a38 38 0 1 1 0 76a38 38 0 1 1 0-76Z'],
+    tree: ['M50 10L70 37H61L80 58H70L89 80H58V89H42V80H11L30 58H20L39 37H30Z', 'M32 57Q52 64 69 55M22 74Q50 82 77 72'],
+    wide: ['M14 27H86Q91 27 91 32V68Q91 73 86 73H14Q9 73 9 68V32Q9 27 14 27Z'],
+    diamond: ['M50 9L84 50L50 91L16 50Z', 'M50 9L62 50L50 91L38 50ZM16 50H84'],
+    star: ['M50 10L62 37L91 40L69 60L76 89L50 74L24 89L31 60L9 40L38 37Z'],
+    cloud: ['M23 75C7 75 8 49 25 48C25 31 38 24 50 31C62 18 81 28 81 44C99 47 97 75 79 75Z'],
+    arch: ['M18 87V46a32 32 0 0 1 64 0v41Z', 'M25 87V46a25 25 0 0 1 50 0v41'],
+    tall: ['M32 9H68Q74 9 74 15V85Q74 91 68 91H32Q26 91 26 85V15Q26 9 32 9Z'],
+    gift: ['M17 46H83V84Q83 88 79 88H21Q17 88 17 84ZM12 35H88V49H12Z', 'M45 35V88M55 35V88M50 33C24 35 22 19 30 16C39 11 47 27 50 33C53 27 61 11 70 16C78 19 76 35 50 33Z'],
+    ornament: ['M50 28a30 30 0 1 1 0 60a30 30 0 1 1 0-60ZM43 21H57V29H43Z', 'M50 20C41 13 47 8 50 11C53 8 59 13 50 20ZM23 51Q50 68 77 51M24 66Q50 83 76 66'],
+    sunrise: ['M25 56a25 25 0 0 1 50 0Z', 'M12 58H88M21 69Q35 63 50 69Q65 75 79 69M31 80Q43 76 50 80Q58 84 69 80M50 16V21M25 24L29 28M75 24L71 28'],
+    snowflake: ['', 'M50 10V90M16 30L84 70M16 70L84 30M41 17L50 26L59 17M41 83L50 74L59 83M16 41L28 37L28 25M72 75L72 63L84 59M16 59L28 63L28 75M72 25L72 37L84 41'],
+  };
+  const motifCache = new Map();
+
+  function drawMotif(ctx, shape, theme, x, y, width, height, strong = false) {
+    const [outline, details] = MOTIFS[shape] || [];
+    if (!outline && !details) return;
+    const side = Math.min(width, height);
+    ctx.save();
+    ctx.translate(x + (width - side) / 2, y + (height - side) / 2);
+    ctx.scale(side / 100, side / 100);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = theme.edge;
+    if (outline) {
+      const path = new Path2D(outline);
+      ctx.fillStyle = theme.trim;
+      ctx.globalAlpha = strong ? .63 : .37;
+      ctx.fill(path);
+      ctx.globalAlpha = strong ? .95 : .5;
+      ctx.lineWidth = strong ? 2.9 : 1.35;
+      ctx.stroke(path);
+    }
+    if (details) {
+      ctx.globalAlpha = strong ? .95 : .48;
+      ctx.lineWidth = strong ? 2.8 : 1.6;
+      ctx.stroke(new Path2D(details));
+    }
+    ctx.restore();
+  }
+
+  function motifImage(shape, theme, strong = false) {
+    const key = `${shape}:${theme.edge}:${theme.trim}:${strong}`;
+    if (!motifCache.has(key)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = strong ? 144 : 640;
+      drawMotif(canvas.getContext('2d'), shape, theme, 0, 0, canvas.width, canvas.height, strong);
+      motifCache.set(key, `url(${canvas.toDataURL()})`);
+    }
+    return motifCache.get(key);
+  }
 
   function frameSize(layout) {
     const innerW = layout.cols * CELL_W + (layout.cols - 1) * GAP;
@@ -34,16 +90,17 @@
     ctx.save();
     ctx.clip();
     // 제목이 잘 읽히도록 아래 캡션 자리는 무늬를 비운다.
-    Pixels.drawPattern(ctx, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2 - CAPTION, 240, .3);
+    Pixels.drawPattern(ctx, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2 - CAPTION, 240, .14);
     ctx.restore();
   }
 
-  async function drawFrame(ctx, { layout, slots, title, shortDate, theme }) {
+  async function drawFrame(ctx, { layout, slots, title, shortDate, theme, shape }) {
     const { W, H } = frameSize(layout);
     const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif');
     fillRounded(ctx, 0, 0, W, H, 60, theme.edge);
     fillRounded(ctx, FRAME - 6, FRAME - 6, W - 2 * (FRAME - 6), H - 2 * (FRAME - 6), 40, theme.trim);
     drawMat(ctx, W, H, theme);
+    if (shape) drawMotif(ctx, shape, theme, FRAME, FRAME, W - 2 * FRAME, H - 2 * FRAME - CAPTION);
 
     if (layout.rowLabels) {
       ctx.fillStyle = theme.border;
@@ -67,7 +124,7 @@
       ctx.shadowColor = 'rgba(0,0,0,.18)';
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 2;
-      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, bmp ? '#ffffff' : theme.card);
+      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, bmp ? '#ffffff' : 'rgba(255,255,255,.62)');
       ctx.restore();
       if (!bmp) continue;
 
@@ -187,5 +244,5 @@
     return canvas.toDataURL('image/webp').startsWith('data:image/webp;');
   }
 
-  window.FrameImage = { build, supportsWebP };
+  window.FrameImage = { build, supportsWebP, motifImage };
 })();

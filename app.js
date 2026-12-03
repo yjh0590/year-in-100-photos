@@ -308,12 +308,14 @@
   }
 
   function renderFrame(slots, newIds) {
-    const { shape } = activeSettings();
+    const settings = activeSettings();
+    const { shape } = settings;
     const layout = layoutOf(shape, slots.length);
     const flip = newIds && newIds.size > 0;
     grid.classList.toggle('no-anim', !flip);
     grid.classList.toggle('swapping', swapping);
     grid.dataset.shape = shape;
+    grid.style.setProperty('--frame-motif', FrameImage.motifImage(shape, albumTheme(settings)));
     grid.style.setProperty('--cols', layout.cols);
     grid.style.setProperty('--rows', layout.rows);
     grid.innerHTML = '';
@@ -402,14 +404,26 @@
     btn.className = `album-chip${extra}`;
     btn.dataset.album = value;
     btn.style.setProperty('--icon', Pixels.url(icon));
-    btn.append(Object.assign(document.createElement('span'), { className: 'chip-icon' }), label);
+    btn.append(Object.assign(document.createElement('span'), { className: 'chip-icon' }),
+      Object.assign(document.createElement('span'), { className: 'chip-name', textContent: label }));
     return btn;
   }
 
   function renderAlbumSelect() {
-    // 이웃한 액자끼리 아이콘이 겹치지 않도록 목록 순서대로 돌려 붙인다.
+    const covers = new Map();
+    for (const photo of all) {
+      const entry = covers.get(photo.album);
+      const newest = !entry || byDate(photo, entry.photo) > 0 ? photo : entry.photo;
+      covers.set(photo.album, { photo: newest, count: (entry?.count || 0) + 1 });
+    }
     const chips = albumNames().map((name, i) => {
       const chip = albumChip(name, name, Pixels.NAMES[i % Pixels.NAMES.length]);
+      const cover = covers.get(name);
+      if (cover) {
+        chip.classList.add('has-cover');
+        chip.style.setProperty('--icon', `url(${urlOf(cover.photo)})`);
+      }
+      chip.append(Object.assign(document.createElement('span'), { className: 'chip-count', textContent: `${cover?.count || 0}장` }));
       chip.setAttribute('aria-pressed', String(name === album));
       return chip;
     });
@@ -728,6 +742,7 @@
     try {
       const { file, skipped } = await FrameImage.build({
         layout: calendar ? layoutOf('calendar', MAX_CAPACITY) : layoutOf(settings.shape, slots.length),
+        shape: calendar ? undefined : settings.shape,
         slots,
         title,
         theme,
@@ -864,7 +879,7 @@
   function openSettings(isNew) {
     creating = isNew;
     const settings = activeSettings();
-    $('#settings-title').textContent = isNew ? '새 액자 만들기' : '액자 설정';
+    $('#settings-title').textContent = isNew ? '새 액자 만들기' : '액자 꾸미기';
     $('#name-field').hidden = !isNew;
     $('#album-name').value = isNew ? '' : activeName();
     $('#album-name').required = isNew;
@@ -881,11 +896,11 @@
     const shape = settingsForm.elements.shape.value;
     const capacity = normalizeCapacity(Number($('#capacity').value));
     const { cols, rows, slots, decor } = layoutOf(shape, capacity);
-    $('#capacity-hint').textContent = decor.length ? `모양을 채우는 장식 칸 ${decor.length}개가 함께 들어가요.` : '';
-    renderShapeThumbs(capacity);
-    applyTheme(themePreview, albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
-      frameColor: frameColorSelect.value }));
+    const theme = albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
+      frameColor: frameColorSelect.value });
+    applyTheme(themePreview, theme);
     const sample = themePreview.firstElementChild;
+    sample.style.setProperty('--frame-motif', FrameImage.motifImage(shape, theme));
     sample.style.setProperty('--preview-cols', cols);
     sample.style.setProperty('--preview-size', `min(${9 / cols}rem, ${6 / rows}rem)`);
     sample.replaceChildren(...slots.map(({ r, c }) => {
@@ -893,19 +908,6 @@
       cell.style.gridArea = `${r + 1} / ${c + 1}`;
       return cell;
     }), ...decor.map(({ r, c }, i) => decorCell(r, c, i)));
-  }
-
-  // 모양 타일마다 지금 사진 수로 배치한 모습을 작은 그림으로 보여 준다.
-  let thumbCapacity = 0;
-  function renderShapeThumbs(capacity) {
-    if (capacity === thumbCapacity) return;
-    thumbCapacity = capacity;
-    for (const thumb of shapePicker.querySelectorAll('.shape-thumb')) {
-      const { cols, rows, slots, decor } = layoutOf(thumb.dataset.shape, capacity);
-      const rect = ({ r, c }, cls) => `<rect class="${cls}" x="${c * 1.2}" y="${r * 1.2}" width="1" height="1" rx=".2"/>`;
-      thumb.innerHTML = `<svg viewBox="-.2 -.2 ${cols * 1.2 + .2} ${rows * 1.2 + .2}" aria-hidden="true">`
-        + slots.map((p) => rect(p, 'slot')).join('') + decor.map((p) => rect(p, 'deco')).join('') + '</svg>';
-    }
   }
 
   settingsForm.addEventListener('submit', async (event) => {
@@ -979,17 +981,26 @@
 
   document.querySelectorAll('.view-btn').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
-  for (const season of ['기본 모양', '12월 연말', '1월 신년']) {
+  for (const season of ['12월 연말', '1월 신년', '기본 모양']) {
+    const group = document.createElement('div');
+    group.className = season === '기본 모양' ? 'shape-group shape-group-base' : 'shape-group';
     const heading = Object.assign(document.createElement('p'), { className: 'shape-season', textContent: season });
-    shapePicker.append(heading);
+    const tiles = document.createElement('div');
+    tiles.className = 'shape-tiles';
     for (const [key, shape] of Object.entries(SHAPES)) {
       if ((shape.season || '기본 모양') !== season) continue;
       const tile = document.createElement('label');
       tile.className = 'shape-tile';
-      tile.innerHTML = `<input type="radio" name="shape" value="${key}"><span class="shape-thumb" data-shape="${key}"></span>`
+      tile.innerHTML = `<input type="radio" name="shape" value="${key}"><span class="shape-thumb" aria-hidden="true"></span>`
         + `<span class="shape-name">${shape.name}</span>`;
-      shapePicker.append(tile);
+      const theme = albumTheme({ shape: key, category: 'personal', frameColor: 'auto' });
+      const thumb = tile.querySelector('.shape-thumb');
+      thumb.style.setProperty('--frame-motif', FrameImage.motifImage(key, theme, true));
+      thumb.style.setProperty('--thumbnail-color', theme.trim);
+      tiles.append(tile);
     }
+    group.append(heading, tiles);
+    shapePicker.append(group);
   }
   $('#capacity').append(...FRAME_CAPACITIES.map((n) => new Option(`${n}장 · 월 ${n / MONTHS}장`, n)));
   frameColorSelect.append(...Object.entries(FRAME_COLORS).map(([key, { label }]) => new Option(label, key)));

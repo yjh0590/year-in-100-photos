@@ -28,12 +28,12 @@
   const SHAPES = {
     square: { name: '정사각', rows: Array(10).fill('#'.repeat(10)) },
     heart: {
-      name: '하트', minCols: 7, box: [-1.18, -1.28, 1.18, 1.04],
+      name: '하트', color: 'berry', minCols: 7, box: [-1.18, -1.28, 1.18, 1.04],
       inside: (x, y) => (x * x + y * y - 1) ** 3 + x * x * y ** 3 <= 0,
     },
     circle: { name: '원', box: [-1, -1, 1, 1], inside: (x, y) => x * x + y * y <= 1 },
     tree: {
-      name: '트리', box: [-.86, 0, .86, 1.12],
+      name: '트리', color: 'evergreen', box: [-.86, 0, .86, 1.12],
       inside: (x, y) => inTier(x, y, 0, .36, .44) || inTier(x, y, .2, .64, .66) || inTier(x, y, .42, .94, .86)
         || (Math.abs(x) <= .14 && y >= .9),
     },
@@ -58,12 +58,12 @@
         ...[7, 9, 11, 13, 13, 13, 11, 11, 9, 7, 3].map((n) => centered(13, n))],
     },
     sunrise: {
-      name: '새해 첫 해돋이', season: '1월 신년', color: 'sunrise',
+      name: '첫 해돋이', season: '1월 신년', color: 'sunrise',
       rows: [3, 5, 7, 9, 11, 11, 0, 15, 15, 0, 13, 11, 11, 9]
         .map((n) => n ? centered(15, n) : '.'.repeat(15)),
     },
     snowflake: {
-      name: '새해 눈꽃', season: '1월 신년', color: 'frost',
+      name: '눈꽃', season: '1월 신년', color: 'frost',
       rows: snowflakeRows,
     },
   };

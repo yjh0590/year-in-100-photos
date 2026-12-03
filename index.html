@@ -7,11 +7,11 @@
   <meta name="description" content="1 Year, 1 Picture. 한 해를 한 장에.">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f7f5ed">
-  <link rel="manifest" href="manifest.webmanifest?v=1y1p-9">
+  <link rel="manifest" href="manifest.webmanifest?v=1y1p-10">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="1Y1P">
-  <link rel="stylesheet" href="style.css?v=1y1p-9">
+  <link rel="stylesheet" href="style.css?v=1y1p-10">
 </head>
 <body>
   <main>
@@ -113,25 +113,28 @@
     </form>
   </dialog>
 
-  <dialog id="settings-dialog" class="sheet" aria-labelledby="settings-title">
+  <dialog id="settings-dialog" class="sheet settings-sheet" aria-labelledby="settings-title">
     <form id="settings-form" method="dialog">
-      <h2 id="settings-title">액자 설정</h2>
-      <label class="form-field" id="name-field">액자 이름
-        <input id="album-name" maxlength="20" required>
-      </label>
-      <label class="form-field">도형 사진 수
-        <select id="capacity" aria-describedby="capacity-hint"></select>
-      </label>
-      <p id="capacity-hint" class="sheet-note"></p>
-      <fieldset class="form-field shape-field">
-        <legend>모양</legend>
-        <div id="shape-picker" class="shape-picker"></div>
-      </fieldset>
-      <label class="form-field">테두리 색
-        <select id="frame-color"></select>
-      </label>
-      <div id="theme-preview" class="theme-preview" aria-hidden="true">
-        <div></div>
+      <h2 id="settings-title">액자 꾸미기</h2>
+      <div class="settings-body">
+        <fieldset class="form-field shape-field">
+          <legend>모양</legend>
+          <div id="shape-picker" class="shape-picker"></div>
+        </fieldset>
+        <div class="settings-options">
+          <label class="form-field" id="name-field">액자 이름
+            <input id="album-name" maxlength="20" required>
+          </label>
+          <label class="form-field">도형 사진 수
+            <select id="capacity"></select>
+          </label>
+          <label class="form-field">테두리 색
+            <select id="frame-color"></select>
+          </label>
+          <div id="theme-preview" class="theme-preview" aria-hidden="true">
+            <div></div>
+          </div>
+        </div>
       </div>
       <p id="settings-error" class="form-error" role="alert"></p>
       <div class="detail-actions">
@@ -217,15 +220,15 @@
     </div>
   </dialog>
 
-  <script src="exif.js?v=1y1p-9"></script>
-  <script src="store.js?v=1y1p-9"></script>
-  <script src="shapes.js?v=1y1p-9"></script>
-  <script src="pixels.js?v=1y1p-9"></script>
-  <script src="themes.js?v=1y1p-9"></script>
-  <script src="frame-image.js?v=1y1p-9"></script>
-  <script src="backup.js?v=1y1p-9"></script>
-  <script src="slideshow.js?v=1y1p-9"></script>
-  <script src="shared-album.js?v=1y1p-9"></script>
-  <script src="app.js?v=1y1p-9"></script>
+  <script src="exif.js?v=1y1p-10"></script>
+  <script src="store.js?v=1y1p-10"></script>
+  <script src="shapes.js?v=1y1p-10"></script>
+  <script src="pixels.js?v=1y1p-10"></script>
+  <script src="themes.js?v=1y1p-10"></script>
+  <script src="frame-image.js?v=1y1p-10"></script>
+  <script src="backup.js?v=1y1p-10"></script>
+  <script src="slideshow.js?v=1y1p-10"></script>
+  <script src="shared-album.js?v=1y1p-10"></script>
+  <script src="app.js?v=1y1p-10"></script>
 </body>
 </html>
