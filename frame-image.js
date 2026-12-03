@@ -53,6 +53,16 @@
     fillRounded(ctx, FRAME - 6, FRAME - 6, W - 2 * (FRAME - 6), H - 2 * (FRAME - 6), 40, theme.trim);
     drawMat(ctx, W, H, theme);
 
+    if (layout.rowLabels) {
+      ctx.fillStyle = theme.border;
+      ctx.font = `600 30px ${serif}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      layout.rowLabels.forEach((label, row) => {
+        ctx.fillText(label, FRAME + MAT / 2, FRAME + MAT + row * (CELL_H + GAP) + CELL_H / 2);
+      });
+    }
+
     for (let i = 0; i < layout.slots.length; i++) {
       const { r, c } = layout.slots[i];
       const x = FRAME + MAT + c * (CELL_W + GAP);

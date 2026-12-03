@@ -6,6 +6,14 @@
   const snowflakeTop = ['........#', '......###', '........#', '##......#', '.###....#', '..####.##', '....#####', '....#####'];
   const snowflakeRows = [...snowflakeTop, '.....####', ...[...snowflakeTop].reverse()]
     .map((half) => half + [...half].reverse().join(''));
+  const COMPACT = {
+    heart: ['##.##', '#####', '.#.#.', '..#..'],
+    tree: ['...#...', '..###..', '...#...', '.#####.', '...#...', '...#...'],
+    gift: ['.#.#.', '..#..', '#####', '#...#', '.#.#.'],
+    ornament: ['..#..', '.###.', '#####', '.###.'],
+    sunrise: ['..#..', '.###.', '#####', '.....', '.###.'],
+    snowflake: ['#.#.#', '.#.#.', '.###.', '.#.#.', '#...#'],
+  };
 
   const SHAPES = {
     square: { name: '정사각', rows: Array(10).fill('#'.repeat(10)) },
@@ -75,6 +83,14 @@
   }
 
   function layoutOf(key, count = MAX_SLOTS) {
+    if (key === 'calendar') {
+      const layout = rectangle(count, 10);
+      return { ...layout, rowLabels: Array.from({ length: layout.rows }, (_, month) => `${month + 1}월`) };
+    }
+    if (count === 12 && Object.hasOwn(COMPACT, key)) {
+      const pattern = COMPACT[key];
+      return { cols: pattern[0].length, rows: pattern.length, slots: readSlots(pattern) };
+    }
     const pattern = (Object.hasOwn(SHAPES, key) ? SHAPES[key] : SHAPES.square).rows;
     const width = pattern[0].length;
     const height = pattern.length;
@@ -91,7 +107,7 @@
     // 작은 도안은 채워진 모양에 가까운 칸부터 고르고, 큰 도안은 윤곽 바깥까지 검사한다.
     const scale = Math.sqrt(count / original.length);
     let cols = Math.min(count, Math.ceil(width * scale));
-    if ((SHAPES[key].season || key === 'diamond' || key === 'arch') && cols % 2 === 0 && cols < count) cols++;
+    if ((Object.hasOwn(COMPACT, key) || key === 'diamond' || key === 'arch') && cols % 2 === 0 && cols < count) cols++;
     const rows = Math.min(count, Math.ceil(height * scale));
     const empty = [];
     for (let r = -1; r <= height; r++) {
@@ -114,12 +130,34 @@
       }
     }
     const centerDist = ({ c }) => Math.abs(c - (cols - 1) / 2);
-    const chosen = ranked.sort((a, b) => a.score - b.score || centerDist(a) - centerDist(b)).slice(0, count);
+    ranked.sort((a, b) => a.score - b.score || centerDist(a) - centerDist(b));
+    const chosen = Object.hasOwn(COMPACT, key) && cols % 2 === 1
+      ? symmetricSlots(ranked, cols, count) : ranked.slice(0, count);
     const minRow = Math.min(...chosen.map((p) => p.r));
     const minCol = Math.min(...chosen.map((p) => p.c));
     const slots = chosen.sort((a, b) => a.r - b.r || a.c - b.c)
       .map(({ r, c }) => ({ r: r - minRow, c: c - minCol }));
     return { cols: 1 + Math.max(...slots.map((p) => p.c)), rows: 1 + Math.max(...slots.map((p) => p.r)), slots };
+  }
+
+  function symmetricSlots(ranked, cols, count) {
+    const center = (cols - 1) / 2;
+    const singles = ranked.filter(({ c }) => c === center);
+    const pairs = ranked.filter(({ c }) => c < center);
+    let bestScore = Infinity;
+    let best = [];
+    for (let middle = count % 2; middle <= Math.min(singles.length, count); middle += 2) {
+      const pairCount = (count - middle) / 2;
+      if (pairCount > pairs.length) continue;
+      const axis = singles.slice(0, middle);
+      const left = pairs.slice(0, pairCount);
+      const score = axis.reduce((sum, slot) => sum + slot.score, 0) + left.reduce((sum, slot) => sum + 2 * slot.score, 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = [...axis, ...left, ...left.map(({ r, c }) => ({ r, c: cols - 1 - c }))];
+      }
+    }
+    return best.length ? best : ranked.slice(0, count);
   }
 
   if (typeof module === 'object') module.exports = { SHAPES, MAX_SLOTS, layoutOf };

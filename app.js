@@ -1,10 +1,11 @@
 (function () {
-  const LEGACY_CAPACITY = 100;
-  const MIN_CAPACITY = 4;
+  const MONTHS = 12;
   const MAX_SIDE = 900;      // 저장할 사진의 긴 변(px)
   const BACKUP_NUDGE_DAYS = 14;
   const { SHAPES, MAX_SLOTS: MAX_CAPACITY, layoutOf } = window.Shapes;
+  const CALENDAR_QUOTA = MAX_CAPACITY / MONTHS;
   const { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme } = window.Themes;
+  const FRAME_CAPACITIES = Array.from({ length: MAX_CAPACITY / MONTHS }, (_, i) => (i + 1) * MONTHS);
 
   const $ = (sel) => document.querySelector(sel);
   const grid = $('#grid');
@@ -49,22 +50,32 @@
   const byDate = (a, b) => a.takenAt.localeCompare(b.takenAt) || a.addedAt - b.addedAt;
   const activeName = () => shared?.name || album;
   const current = () => (shared ? [...shared.photos] : all.filter((p) => p.album === album)).sort(byDate);
+  const monthOf = (photo) => Number(photo.takenAt.slice(5, 7)) - 1;
 
-  // 직접 옮긴 사진(pos)은 그 칸에, 나머지는 날짜순으로 빈 칸을 앞에서부터 채운다.
-  function arrange(list, capacity = activeSettings().capacity) {
-    const slots = Array(capacity).fill(null);
-    const rest = [];
-    for (const p of list) {
-      if (Number.isInteger(p.pos) && p.pos >= 0 && p.pos < capacity && !slots[p.pos]) slots[p.pos] = p;
-      else rest.push(p);
-    }
-    let i = 0;
-    for (const p of rest) {
-      while (i < capacity && slots[i]) i++;
-      if (i >= capacity) break;
-      slots[i] = p;
-    }
-    return slots;
+  function photosByMonth(list) {
+    const groups = Array.from({ length: MONTHS }, () => []);
+    for (const photo of list) groups[monthOf(photo)]?.push(photo);
+    return groups;
+  }
+
+  // 각 달은 같은 수의 칸을 가진다. 수동 배치도 해당 달 안에서 적용한다.
+  function arrange(list) {
+    const quota = activeSettings().capacity / MONTHS;
+    return photosByMonth(list).flatMap((photos, month) => {
+      const first = month * quota;
+      const slots = Array(quota).fill(null);
+      const placed = new Set();
+      for (const photo of photos) {
+        const index = photo.pos - first;
+        if (Number.isInteger(index) && index >= 0 && index < quota && !slots[index]) {
+          slots[index] = photo;
+          placed.add(photo.id);
+        }
+      }
+      const remaining = photos.filter((photo) => !placed.has(photo.id));
+      let next = 0;
+      return slots.map((photo) => photo ?? remaining[next++] ?? null);
+    });
   }
 
   function albumNames() {
@@ -83,13 +94,14 @@
     return Object.hasOwn(SHAPES, s) ? s : 'square';
   }
 
-  function validCapacity(value) {
-    return Number.isInteger(value) && value >= MIN_CAPACITY && value <= MAX_CAPACITY;
+  function normalizeCapacity(value) {
+    return Number.isInteger(value) && value > 0 && value <= MAX_CAPACITY
+      ? Math.ceil(value / MONTHS) * MONTHS : MAX_CAPACITY;
   }
 
   function capacityOf(name) {
     const saved = Number(localStorage.getItem('capacity:' + name));
-    return validCapacity(saved) ? saved : LEGACY_CAPACITY;
+    return normalizeCapacity(saved);
   }
 
   function categoryOf(name) {
@@ -103,7 +115,7 @@
   }
 
   function activeSettings() {
-    return shared?.settings || localSettings(album);
+    return shared ? { ...shared.settings, capacity: normalizeCapacity(shared.settings.capacity) } : localSettings(album);
   }
 
   function albumTheme({ category, frameColor, shape }) {
@@ -200,7 +212,7 @@
     const files = [...fileList].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     const target = activeName();
-    const capacity = activeSettings().capacity;
+    const capacity = MAX_CAPACITY;
     const room = capacity - current().length;
     if (room <= 0) {
       say('이 액자는 꽉 찼습니다. 사진을 빼거나 새 액자를 만들어 넣어 주세요.');
@@ -266,7 +278,7 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cell' + (photo ? ' filled' : '');
-    btn.dataset.slot = slot;
+    if (Number.isInteger(slot)) btn.dataset.slot = slot;
     const front = photo
       ? `<div class="face front"><img src="${urlOf(photo)}" alt="" loading="lazy"${cropStyle(photo)}><span class="stamp">${shortDate(photo.takenAt)}</span></div>`
       : '<div class="face front"></div>';
@@ -298,6 +310,11 @@
     layout.slots.forEach(({ r, c }, i) => {
       const photo = slots[i];
       const cell = makeCell(photo, i);
+      if (!photo) {
+        const month = Math.floor(i / (slots.length / MONTHS)) + 1;
+        cell.title = `${month}월 사진 칸`;
+        cell.setAttribute('aria-label', `${month}월 사진 칸 ${i + 1}번`);
+      }
       cell.style.gridArea = `${r + 1} / ${c + 1}`;
       // 새로 들어온 칸은 뒷면으로 시작해 차례로 뒤집힌다.
       if (flip && photo && newIds.has(photo.id)) {
@@ -315,47 +332,51 @@
 
   function renderMonths(list, slots) {
     monthList.innerHTML = '';
-    if (!list.length) {
-      monthList.innerHTML = '<p class="empty-state">아직 넣은 사진이 없습니다. 위의 “사진 넣기”를 눌러 시작하세요.</p>';
-      return;
-    }
     const slotOf = new Map(slots.map((p, i) => [p && p.id, i]));
-    const years = new Set(list.map((p) => p.takenAt.slice(0, 4)));
-    const groups = new Map();
-    list.forEach((p) => {
-      const key = p.takenAt.slice(0, 7);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(p);
-    });
-
-    for (const [key, items] of groups) {
+    photosByMonth(list).forEach((items, month) => {
       const section = document.createElement('section');
       section.className = 'month';
-      section.dataset.month = Number(key.slice(5, 7));
-      const name = `${years.size > 1 ? key.slice(0, 4) + '년 ' : ''}${Number(key.slice(5, 7))}월`;
-      section.innerHTML = `<h2>${name} <small>${items.length}장</small></h2><div class="month-grid"></div>`;
+      section.dataset.month = month + 1;
+      section.innerHTML = `<h2>${month + 1}월 <small>${items.length} / ${CALENDAR_QUOTA}장</small></h2><div class="month-grid"></div>`;
       const box = section.querySelector('.month-grid');
-      for (const p of items) {
+      const addPhoto = (p, container) => {
         const wrap = document.createElement('div');
-        wrap.appendChild(makeCell(p, slotOf.get(p.id)));
+        const cell = makeCell(p, slotOf.get(p.id));
+        cell.setAttribute('aria-label', `${p.takenAt.slice(0, 10)}${p.memo ? ', ' + p.memo : ''}`);
+        wrap.appendChild(cell);
         if (p.memo) {
           const memo = document.createElement('p');
           memo.className = 'memo';
           memo.textContent = p.memo;
           wrap.appendChild(memo);
         }
-        box.appendChild(wrap);
+        container.appendChild(wrap);
+      };
+      items.slice(0, CALENDAR_QUOTA).forEach((photo) => addPhoto(photo, box));
+      for (let i = items.length; i < CALENDAR_QUOTA; i++) {
+        const blank = document.createElement('span');
+        blank.className = 'month-placeholder';
+        blank.setAttribute('aria-hidden', 'true');
+        box.appendChild(blank);
+      }
+      if (items.length > CALENDAR_QUOTA) {
+        const extra = document.createElement('details');
+        extra.className = 'month-extra';
+        extra.open = true;
+        extra.innerHTML = `<summary>추가 사진 ${items.length - CALENDAR_QUOTA}장</summary><div class="month-grid"></div>`;
+        const extraGrid = extra.querySelector('.month-grid');
+        items.slice(CALENDAR_QUOTA).forEach((photo) => addPhoto(photo, extraGrid));
+        section.appendChild(extra);
       }
       monthList.appendChild(section);
-    }
+    });
   }
 
   function renderBars(list) {
-    const counts = Array(12).fill(0);
-    list.forEach((p) => counts[Number(p.takenAt.slice(5, 7)) - 1]++);
-    const target = Math.max(1, Math.round(activeSettings().capacity / 12));
+    const counts = photosByMonth(list).map((photos) => photos.length);
+    const target = CALENDAR_QUOTA;
     const top = Math.max(target * 1.5, ...counts);
-    $('#month-target').textContent = `월별 목표 · ${target}장`;
+    $('#month-target').textContent = `월별 달력 ${MAX_CAPACITY}칸 · 매달 ${target}칸`;
     $('#bars').innerHTML = counts.map((n, m) =>
       `<button type="button" class="bar${n ? '' : ' empty'}${n >= target ? ' full' : ''}" data-month="${m + 1}" aria-label="${m + 1}월 ${n}장">` +
       `<span class="bar-track"><span class="bar-fill" style="--h:${Math.min(n, top) / top}"></span></span>` +
@@ -407,20 +428,25 @@
     resetExport();
     const list = current();
     const slots = arrange(list);
+    const isCalendar = view === 'month';
+    const shown = isCalendar ? list.length : slots.filter(Boolean).length;
+    const capacity = isCalendar ? MAX_CAPACITY : slots.length;
     if (selecting) {
       const present = new Set(list.map((photo) => photo.id));
       for (const id of selectedPhotos) if (!present.has(id)) selectedPhotos.delete(id);
       if (!list.length) stopSelection();
     }
-    $('#count').textContent = `${list.length} / ${slots.length}장`;
-    $('#progress').max = slots.length;
-    $('#progress').value = list.length;
+    $('#count').textContent = `${shown} / ${capacity}장`;
+    $('#progress').max = capacity;
+    $('#progress').value = shown;
+    $('#frame-quota').textContent = `월 ${slots.length / MONTHS}장씩` +
+      (shown < list.length ? ` · 달력에만 표시된 사진 ${list.length - shown}장` : '');
     const theme = albumTheme(activeSettings());
     const name = activeName();
     applyTheme(document.documentElement, theme);
     $('#category-label').textContent = shared ? `${theme.label} · 공유 액자` : theme.label;
     $('#album-title').textContent = name ? `${name} 액자` : '내 액자';
-    document.title = name ? `${name} 액자 | 1Y1P` : '1Y1P';
+    document.title = name ? `${name} ${isCalendar ? '달력' : '액자'} | 1Y1P` : '1Y1P';
     $('#invite-btn').textContent = shared ? '초대 링크' : '함께 꾸미기';
     $('#restore-btn').hidden = Boolean(shared);
     $('#restore-input').disabled = Boolean(shared);
@@ -458,6 +484,15 @@
     selectedPhotos.clear();
   }
 
+  function positionsForMonth(list, slots, month) {
+    const quota = slots.length / MONTHS;
+    const first = month * quota;
+    const assigned = new Map(slots.slice(first, first + quota).flatMap((photo, index) =>
+      photo ? [[photo.id, first + index]] : []));
+    return list.filter((photo) => monthOf(photo) === month && photo.pos !== assigned.get(photo.id))
+      .map((photo) => ({ ...photo, pos: assigned.get(photo.id) }));
+  }
+
   function renderSelection() {
     const busy = importing || saving;
     $('#selection-bar').hidden = !selecting;
@@ -467,7 +502,8 @@
   }
 
   async function pickForSwap(slot) {
-    const slots = arrange(current());
+    const list = current();
+    const slots = arrange(list);
     if (swapFrom === null) {
       if (!slots[slot]) { say('먼저 옮길 사진을 누르세요.'); return; }
       swapFrom = slot;
@@ -483,9 +519,14 @@
     }
     // 지금 자리를 모두 고정한 뒤 두 칸만 맞바꾼다. 그래야 다른 사진이 밀리지 않는다.
     const from = swapFrom;
+    const month = monthOf(slots[from]);
+    if (Math.floor(slot / (slots.length / MONTHS)) !== month) {
+      say('같은 달에 배정된 칸으로 옮겨 주세요.');
+      return;
+    }
     const occupied = Boolean(slots[slot]);
     [slots[from], slots[slot]] = [slots[slot], slots[from]];
-    const upsert = slots.flatMap((photo, pos) => photo ? [{ ...photo, pos }] : []);
+    const upsert = positionsForMonth(list, slots, month);
     try {
       await savePhotos({ upsert });
       say(occupied ? `${from + 1}번과 ${slot + 1}번 칸을 맞바꿨습니다.` : `${slot + 1}번 칸으로 옮겼습니다.`);
@@ -548,7 +589,8 @@
     draft = p.crop ? { ...p.crop } : { x: 50, y: 50 };
     cropImg.src = urlOf(p);
     applyDraft();
-    $('#detail-no').textContent = `${slot + 1}번 칸`;
+    $('#detail-no').textContent = slot < 0 ? '월별 달력 사진' : `도형 액자 ${slot + 1}번 칸`;
+    $('#detail-pin').hidden = slot >= 0;
     $('#detail-date').value = p.takenAt.slice(0, 10);
     $('#detail-memo').value = p.memo;
     detail.showModal();
@@ -565,10 +607,30 @@
       memo: $('#detail-memo').value.trim(),
       crop: draft.x === 50 && draft.y === 50 ? undefined : { ...draft },
     };
+    if (monthOf(updated) !== monthOf(p)) updated.pos = undefined;
     try {
       await savePhotos({ upsert: [updated] });
       render();
     } catch (err) { saveError(err); }
+  });
+
+  $('#detail-pin').addEventListener('click', async () => {
+    const list = current();
+    const photo = list.find((p) => p.id === openId);
+    if (!photo || saving || importing) return;
+    const slots = arrange(list);
+    const month = monthOf(photo);
+    const quota = slots.length / MONTHS;
+    slots[(month + 1) * quota - 1] = photo;
+    try {
+      await savePhotos({ upsert: positionsForMonth(list, slots, month) });
+      detail.close('cancel');
+      render();
+      say(`${month + 1}월 사진을 도형에 넣었습니다.`);
+    } catch (err) {
+      detail.close('cancel');
+      saveError(err);
+    }
   });
 
   $('#detail-delete').addEventListener('click', async () => {
@@ -612,7 +674,7 @@
         if (err.name === 'AbortError') { say('공유를 취소했습니다.'); return; }
         // 이미지를 만드는 사이 버튼을 누른 효력이 끝나면 공유가 막힌다. 한 번 더 누르게 한다.
         if (err.name === 'NotAllowedError' && firstTry) {
-          if (title === `${activeName()} 액자`) {
+          if (title === `${activeName()} ${view === 'month' ? '달력' : '액자'}`) {
             readyFile = { file, title };
             exportBtn.textContent = '눌러서 공유하기';
             say('이미지가 준비됐습니다. 버튼을 한 번 더 눌러 주세요.');
@@ -629,8 +691,10 @@
   async function exportImage(size, format) {
     const name = activeName();
     const list = current();
-    const slots = arrange(list);
-    const title = `${name} 액자`;
+    const calendar = view === 'month';
+    const slots = calendar ? photosByMonth(list).flatMap((photos) =>
+      Array.from({ length: CALENDAR_QUOTA }, (_, i) => photos[i] ?? null)) : arrange(list);
+    const title = `${name} ${calendar ? '달력' : '액자'}`;
     const settings = activeSettings();
     const theme = albumTheme(settings);
     exporting = true;
@@ -638,10 +702,10 @@
     say('액자 이미지를 만드는 중…');
     try {
       const file = await FrameImage.build({
-        layout: layoutOf(settings.shape, slots.length),
+        layout: calendar ? layoutOf('calendar', MAX_CAPACITY) : layoutOf(settings.shape, slots.length),
         slots,
         title,
-        subtitle: `${theme.label} · ${list.length} / ${slots.length}장`,
+        subtitle: `${theme.label} · ${slots.filter(Boolean).length} / ${slots.length}장`,
         theme,
         size,
         format,
@@ -660,9 +724,11 @@
     const webp = $('#export-format option[value=webp]');
     if (webp) webp.disabled = isPaper;
     if (isPaper && $('#export-format').value === 'webp') $('#export-format').value = 'jpeg';
-    $('#export-note').textContent = isPaper
+    const instructions = isPaper
       ? '인쇄할 때 배율을 실제 크기(100%)로 선택하세요.'
       : '사진 앱이나 메신저로 공유하거나 파일로 내려받을 수 있어요.';
+    $('#export-note').textContent = view === 'month'
+      ? `달력 이미지에는 매달 날짜순으로 최대 ${CALENDAR_QUOTA}장씩 들어갑니다. ${instructions}` : instructions;
   }
 
   $('#export-size').addEventListener('change', updateExportFormats);
@@ -724,7 +790,7 @@
     for (const name of new Set([...data.albums, ...data.photos.map((p) => p.album)])) {
       const saved = data.settings[name] || {};
       const existing = counts.has(name);
-      const capacity = validCapacity(saved.capacity) ? saved.capacity : LEGACY_CAPACITY;
+      const capacity = normalizeCapacity(saved.capacity);
       imported.set(name, {
         capacity: existing ? capacityOf(name) : capacity,
         category: existing ? categoryOf(name) : Object.hasOwn(THEMES, saved.category) ? saved.category : 'personal',
@@ -737,7 +803,7 @@
     for (const p of data.photos) {
       const old = byId.get(p.id);
       const sameSpot = old && old.album === p.album;
-      if (!sameSpot && (counts.get(p.album) || 0) >= imported.get(p.album).capacity) { full++; continue; }
+      if (!sameSpot && (counts.get(p.album) || 0) >= MAX_CAPACITY) { full++; continue; }
       if (old) counts.set(old.album, counts.get(old.album) - 1);
       counts.set(p.album, (counts.get(p.album) || 0) + 1);
       byId.set(p.id, p);
@@ -771,7 +837,6 @@
 
   function openSettings(isNew) {
     creating = isNew;
-    const photos = isNew ? 0 : current().length;
     const settings = activeSettings();
     $('#settings-title').textContent = isNew ? '새 액자 만들기' : '액자 설정';
     $('#name-field').hidden = !isNew;
@@ -781,12 +846,7 @@
     shapeSelect.value = isNew ? 'square' : settings.shape;
     frameColorSelect.value = isNew ? 'auto' : frameColorOf(settings.frameColor);
     const input = $('#capacity');
-    input.min = Math.max(MIN_CAPACITY, photos);
-    input.max = MAX_CAPACITY;
     input.value = isNew ? MAX_CAPACITY : settings.capacity;
-    $('#capacity-hint').textContent = photos > MIN_CAPACITY
-      ? `현재 사진 ${photos}장 · ${photos}–${MAX_CAPACITY}장 선택 가능`
-      : `${MIN_CAPACITY}–${MAX_CAPACITY}장 선택 가능`;
     $('#settings-error').textContent = '';
     renderSettingsPreview();
     settingsDialog.showModal();
@@ -794,8 +854,8 @@
 
   function renderSettingsPreview() {
     const shape = shapeSelect.value;
-    const requested = $('#capacity').valueAsNumber;
-    const capacity = validCapacity(requested) ? requested : MAX_CAPACITY;
+    const capacity = normalizeCapacity(Number($('#capacity').value));
+    $('#capacity-hint').textContent = `도형에 매달 ${capacity / MONTHS}장씩 배정합니다.`;
     const { cols, rows, slots } = layoutOf(shape, capacity);
     applyTheme(themePreview, albumTheme({ shape, category: categorySelect.value, frameColor: frameColorSelect.value }));
     const sample = themePreview.firstElementChild;
@@ -819,13 +879,13 @@
       $('#album-name').focus();
       return;
     }
-    const capacity = $('#capacity').valueAsNumber;
+    const capacity = Number($('#capacity').value);
     const list = creating ? [] : current();
-    if (!validCapacity(capacity) || capacity < list.length) return;
+    if (!FRAME_CAPACITIES.includes(capacity)) return;
     const settings = { capacity, shape: shapeSelect.value, category: categorySelect.value,
       frameColor: frameColorSelect.value };
-    const adjusted = arrange(list, capacity).flatMap((photo, pos) =>
-      Number.isInteger(photo?.pos) && photo.pos >= capacity ? [{ ...photo, pos }] : []);
+    const adjusted = capacity === activeSettings().capacity ? [] : list
+      .filter((photo) => Number.isInteger(photo.pos)).map((photo) => ({ ...photo, pos: undefined }));
     const save = settingsForm.querySelector('button[value=save]');
     save.disabled = true;
     try {
@@ -888,6 +948,7 @@
     shapeSelect.append(group);
   }
   categorySelect.append(...Object.entries(THEMES).map(([key, { label }]) => new Option(label, key)));
+  $('#capacity').append(...FRAME_CAPACITIES.map((n) => new Option(`${n}장 · 월 ${n / MONTHS}장`, n)));
   frameColorSelect.append(...Object.entries(FRAME_COLORS).map(([key, { label }]) => new Option(label, key)));
   for (const field of [categorySelect, shapeSelect, frameColorSelect, $('#capacity')]) {
     field.addEventListener('input', renderSettingsPreview);
@@ -923,7 +984,7 @@
     stopSelection();
     swapping = true;
     swapFrom = null;
-    say('옮길 사진을 누른 다음, 갈 자리를 누르세요. 빈 칸으로도 옮길 수 있습니다.');
+    say('옮길 사진을 누른 다음, 같은 달에 배정된 칸을 누르세요.');
     if (view !== 'frame') setView('frame');
     else render();
   });
@@ -932,10 +993,6 @@
     const bar = e.target.closest('.bar');
     if (!bar) return;
     const m = Number(bar.dataset.month);
-    if (!current().some((p) => Number(p.takenAt.slice(5, 7)) === m)) {
-      say(`${m}월 사진이 아직 없습니다.`);
-      return;
-    }
     setView('month');
     monthView.querySelector(`.month[data-month="${m}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });

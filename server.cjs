@@ -59,14 +59,15 @@ async function readJson(req) {
 }
 
 function validateSettings(settings) {
-  requireInput(settings && Number.isInteger(settings.capacity) && settings.capacity >= 4 &&
-    settings.capacity <= MAX_SLOTS && Object.hasOwn(SHAPES, settings.shape) && Object.hasOwn(THEMES, settings.category) &&
+  requireInput(settings && Number.isInteger(settings.capacity) && settings.capacity >= 12 &&
+    settings.capacity <= MAX_SLOTS && settings.capacity % 12 === 0 &&
+    Object.hasOwn(SHAPES, settings.shape) && Object.hasOwn(THEMES, settings.category) &&
     (settings.frameColor === undefined || Object.hasOwn(FRAME_COLORS, settings.frameColor)));
   return { capacity: settings.capacity, shape: settings.shape, category: settings.category,
     frameColor: frameColorOf(settings.frameColor) };
 }
 
-function validatePhoto(photo, capacity) {
+function validatePhoto(photo) {
   requireInput(photo && typeof photo.id === 'string' && PHOTO_ID.test(photo.id) &&
     typeof photo.takenAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(photo.takenAt) &&
     Number(photo.takenAt.slice(5, 7)) >= 1 && Number(photo.takenAt.slice(5, 7)) <= 12 &&
@@ -74,7 +75,7 @@ function validatePhoto(photo, capacity) {
   const { id, takenAt, memo, addedAt, pos, crop } = photo;
   const metadata = { id, takenAt, memo, addedAt };
   if (pos !== undefined) {
-    requireInput(Number.isInteger(pos) && pos >= 0 && pos < capacity);
+    requireInput(Number.isInteger(pos) && pos >= 0 && pos < MAX_SLOTS);
     metadata.pos = pos;
   }
   if (crop !== undefined) {
@@ -144,7 +145,7 @@ async function start() {
     for (const id of remove) remaining.delete(id);
     const edits = new Map();
     for (const entry of upsert) {
-      const photo = validatePhoto(entry, settings.capacity);
+      const photo = validatePhoto(entry);
       const exists = remaining.has(photo.id);
       requireInput(!edits.has(photo.id) && !remove.includes(photo.id) &&
         (exists ? entry.image === undefined : entry.image !== undefined));
@@ -153,8 +154,7 @@ async function start() {
       edits.set(photo.id, { photo, bytes });
     }
     const rows = [...remaining.values()];
-    requireInput(rows.length <= settings.capacity, 'album_full');
-    for (const row of rows) validatePhoto(JSON.parse(row.metadata), settings.capacity);
+    requireInput(rows.length <= MAX_SLOTS, 'album_full');
     const size = rows.reduce((total, row) => total + row.bytes, 0);
     const originalSize = [...old.values()].reduce((total, row) => total + row.bytes, 0);
     if (size > MAX_ALBUM_BYTES || (size > originalSize && photoBytes.get().bytes + size - originalSize > 512 * 1024 * 1024)) {

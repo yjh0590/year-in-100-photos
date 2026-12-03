@@ -292,6 +292,7 @@ select { cursor: pointer; }
 }
 
 .theme-preview { padding: .8rem; border-radius: 1rem; }
+.frame-quota { margin: 0 0 .65rem; color: var(--muted); font-size: .8rem; text-align: center; }
 .theme-preview > div {
   display: grid;
   grid-template-columns: repeat(var(--preview-cols), var(--preview-size));
@@ -437,6 +438,14 @@ select { cursor: pointer; }
   gap: 14px;
 }
 .month-grid .front .stamp { font-size: .72rem; }
+.month-placeholder {
+  aspect-ratio: .82;
+  border: 1px dashed var(--theme-dot);
+  border-radius: .6rem;
+  background: var(--theme-mat);
+}
+.month-extra { margin-top: .7rem; color: var(--muted); font-size: .85rem; }
+.month-extra .month-grid { margin-top: .6rem; }
 .month-grid .memo {
   margin: .3rem 0 0;
   font-size: .8rem;
