@@ -352,10 +352,38 @@ select { cursor: pointer; }
   background: color-mix(in srgb, var(--frame-trim), #f9f5ee 80%);
 }
 
-.theme-preview { padding: .8rem; border-radius: 1rem; }
+.theme-preview { display: flex; justify-content: center; align-items: center; gap: .45rem; padding: .8rem; border-radius: 1rem; }
 .frame-quota { margin: 0 0 .65rem; color: var(--muted); font-size: .8rem; text-align: center; }
+.frame-composition { display: flex; justify-content: center; align-items: center; gap: clamp(.35rem, 1.5cqw, .9rem); width: 100%; min-width: 0; }
+.frame-composition > .grid { flex: 0 1 auto; min-width: 0; }
+.month-key {
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(12, auto);
+  grid-auto-flow: column;
+  gap: clamp(.13rem, .55cqw, .45rem) .45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--wall-ink);
+  font-size: clamp(.59rem, 1.55cqw, .8rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.month-key.compact { grid-template-rows: repeat(6, auto); }
+.month-key li { display: flex; align-items: center; gap: .22rem; white-space: nowrap; }
+.month-key li::before {
+  content: '';
+  flex: none;
+  width: .56em;
+  height: .8em;
+  border-radius: 2px;
+  background: var(--month-tone);
+}
+.theme-preview .month-key { font-size: .58rem; gap: .24rem .4rem; }
 .theme-preview > div {
-  --preview-size: min(9rem / var(--preview-cols), var(--preview-height, 6rem) / var(--preview-rows));
+  --preview-width: max(2rem, 100cqw - 5.75rem - (var(--preview-cols) - 1) * 2px);
+  --preview-size: min(9rem / var(--preview-cols), var(--preview-width) / var(--preview-cols), var(--preview-height, 6rem) / var(--preview-rows));
   display: grid;
   grid-template-columns: repeat(var(--preview-cols), var(--preview-size));
   grid-auto-rows: calc(var(--preview-size) * 1.18);
@@ -374,10 +402,9 @@ select { cursor: pointer; }
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-edge), transparent 72%);
 }
 .theme-preview > div > [data-month] {
-  box-shadow: inset 0 -2px color-mix(in srgb, var(--month-tone), transparent 22%);
+  background: color-mix(in srgb, var(--month-tone) 38%, #ffffffa6);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--month-tone), transparent 46%);
 }
-.theme-preview [data-month]:not([data-month="1"]):not([data-month="12"]) > .month-marker { display: none; }
-.theme-preview .month-marker { font-size: .55rem; }
 .theme-preview .decor { aspect-ratio: auto; background: none; box-shadow: none; }
 
 /* 모양 목록과 편집 화면 */
@@ -476,20 +503,9 @@ select { cursor: pointer; }
   border-radius: clamp(3px, .85cqw, 10px);
   pointer-events: none;
 }
-.month-marker {
-  position: absolute;
-  z-index: 2;
-  inset: 1px auto auto 1px;
-  border-radius: .24rem;
-  padding: 1px clamp(1px, .45cqw, 4px);
-  color: white;
-  background: var(--month-tone);
-  font-size: clamp(.43rem, 1.35cqw, .73rem);
-  font-weight: 650;
-  line-height: 1.12;
-  white-space: nowrap;
-  pointer-events: none;
-}
+.grid .cell[data-month] .back { background: color-mix(in srgb, var(--month-tone) 29%, #ffffff79); }
+.grid .cell[data-month]:hover .back { background: color-mix(in srgb, var(--month-tone) 38%, #ffffffb8); }
+.grid .cell[data-month] .front { background: color-mix(in srgb, var(--month-tone) 18%, white); }
 
 .card {
   position: absolute;

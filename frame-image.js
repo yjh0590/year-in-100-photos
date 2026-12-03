@@ -68,7 +68,10 @@
   function frameSize(layout) {
     const innerW = layout.cols * CELL_W + (layout.cols - 1) * GAP;
     const innerH = layout.rows * CELL_H + (layout.rows - 1) * GAP;
-    return { W: innerW + (MAT + FRAME) * 2, H: innerH + (MAT + FRAME) * 2 + CAPTION };
+    const keyCols = layout.monthOrder ? (layout.rows <= 4 ? 2 : 1) : 0;
+    const keyWidth = keyCols * 128;
+    return { W: innerW + (MAT + FRAME) * 2 + keyWidth, H: innerH + (MAT + FRAME) * 2 + CAPTION,
+      innerW, innerH, keyWidth, keyCols };
   }
 
   // crop: { x, y } 0~100. CSS object-position과 같은 뜻으로 정사각형을 잘라 낸다.
@@ -94,13 +97,33 @@
     ctx.restore();
   }
 
+  function drawMonthKey(ctx, months, { innerW, innerH, keyWidth, keyCols }, theme) {
+    const x = FRAME + MAT + innerW + 36;
+    const rows = Math.ceil(months.length / keyCols);
+    const line = Math.min(48, innerH / rows);
+    const top = FRAME + MAT + (innerH - rows * line) / 2;
+    const columnWidth = (keyWidth - 30) / keyCols;
+    fillRounded(ctx, x - 12, top - 10, keyWidth - 14, rows * line + 20, 16, theme.mat);
+    ctx.font = `600 ${Math.min(25, line * .65)}px sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    months.forEach((month, index) => {
+      const left = x + Math.floor(index / rows) * columnWidth;
+      const y = top + (index % rows + .5) * line;
+      fillRounded(ctx, left, y - 8, 15, 16, 3, Themes.monthTone(month));
+      ctx.fillStyle = theme.border;
+      ctx.fillText(`${month}월`, left + 24, y);
+    });
+  }
+
   async function drawFrame(ctx, { layout, slots, title, shortDate, theme, shape }) {
-    const { W, H } = frameSize(layout);
+    const size = frameSize(layout);
+    const { W, H, keyWidth } = size;
     const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif');
     fillRounded(ctx, 0, 0, W, H, 60, theme.edge);
     fillRounded(ctx, FRAME - 6, FRAME - 6, W - 2 * (FRAME - 6), H - 2 * (FRAME - 6), 40, theme.trim);
     drawMat(ctx, W, H, theme, shape || (layout.rowLabels ? 'calendar' : 'square'));
-    if (shape) drawMotif(ctx, shape, theme, FRAME, FRAME, W - 2 * FRAME, H - 2 * FRAME - CAPTION);
+    if (shape) drawMotif(ctx, shape, theme, FRAME, FRAME, W - 2 * FRAME - keyWidth, H - 2 * FRAME - CAPTION);
 
     if (layout.rowLabels) {
       ctx.fillStyle = theme.border;
@@ -114,7 +137,7 @@
 
     let skipped = 0;
     for (let i = 0; i < layout.slots.length; i++) {
-      const { r, c, month, startsMonth } = layout.slots[i];
+      const { r, c, month } = layout.slots[i];
       const x = FRAME + MAT + c * (CELL_W + GAP);
       const y = FRAME + MAT + r * (CELL_H + GAP);
       const p = slots[i];
@@ -126,6 +149,8 @@
       ctx.shadowOffsetY = 2;
       fillRounded(ctx, x, y, CELL_W, CELL_H, 12, bmp ? '#ffffff' : 'rgba(255,255,255,.62)');
       ctx.restore();
+      const tone = month ? Themes.monthTone(month) : null;
+      if (tone) fillRounded(ctx, x, y, CELL_W, CELL_H, 12, `${tone}${bmp ? '2e' : '4a'}`);
       if (bmp) {
         const side = CELL_W - PAD * 2;
         ctx.save();
@@ -141,21 +166,12 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(shortDate(p.takenAt), x + CELL_W / 2, y + PAD + side + (CELL_H - PAD - side) / 2);
       }
-      if (month) {
-        const tone = Themes.monthTone(month);
+      if (tone) {
         ctx.beginPath();
         ctx.roundRect(x + 1, y + 1, CELL_W - 2, CELL_H - 2, 11);
         ctx.strokeStyle = `${tone}90`;
         ctx.lineWidth = 2;
         ctx.stroke();
-        if (startsMonth) {
-          fillRounded(ctx, x + 5, y + 5, 57, 31, 10, tone);
-          ctx.fillStyle = '#fff';
-          ctx.font = '600 18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(`${month}월`, x + 33, y + 20);
-        }
       }
     }
 
@@ -167,6 +183,8 @@
       const icon = Pixels.decorIcon(shape, i);
       if (icon) Pixels.draw(ctx, icon, x + CELL_W * .31, y + (CELL_H - CELL_W * .38) / 2, CELL_W * .38);
     });
+
+    if (layout.monthOrder) drawMonthKey(ctx, layout.monthOrder, size, theme);
 
     ctx.fillStyle = theme.border;
     ctx.textAlign = 'center';

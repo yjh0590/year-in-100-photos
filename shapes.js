@@ -252,8 +252,9 @@
   function timeLayout(layout, direction) {
     const slots = direction === 'up' ? [...layout.slots].sort((a, b) => b.r - a.r || a.c - b.c) : layout.slots;
     const quota = slots.length / 12;
-    return { ...layout, slots: slots.map((slot, index) => ({ ...slot,
-      month: Math.floor(index / quota) + 1, startsMonth: index % quota === 0 })) };
+    const monthOrder = Array.from({ length: 12 }, (_, index) => direction === 'up' ? 12 - index : index + 1);
+    return { ...layout, monthOrder, slots: slots.map((slot, index) => ({ ...slot,
+      month: Math.floor(index / quota) + 1 })) };
   }
 
   function layoutOf(key, count = MAX_SLOTS) {

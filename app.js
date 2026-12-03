@@ -21,6 +21,8 @@
   const frameColorSelect = $('#frame-color');
   const timeDirectionSelect = $('#time-direction');
   const themePreview = $('#theme-preview');
+  const frameKey = $('#frame-key');
+  const previewKey = $('#preview-key');
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
   const swapBtn = $('#swap-btn');
@@ -317,22 +319,26 @@
     return cell;
   }
 
-  function markMonth(cell, { month, startsMonth }) {
+  function markMonth(cell, { month }) {
     cell.dataset.month = month;
     cell.style.setProperty('--month-tone', monthTone(month));
-    if (startsMonth) {
-      const label = document.createElement('span');
-      label.className = 'month-marker';
-      label.textContent = `${month}월`;
-      label.setAttribute('aria-hidden', 'true');
-      cell.appendChild(label);
-    }
+  }
+
+  function renderMonthKey(key, months) {
+    key.replaceChildren(...months.map((month) => {
+      const item = document.createElement('li');
+      item.style.setProperty('--month-tone', monthTone(month));
+      item.textContent = `${month}월`;
+      return item;
+    }));
   }
 
   function renderFrame(slots, newIds) {
     const settings = activeSettings();
     const { shape } = settings;
     const layout = timeLayout(layoutOf(shape, slots.length), settings.timeDirection);
+    frameKey.classList.toggle('compact', layout.rows <= 4);
+    renderMonthKey(frameKey, layout.monthOrder);
     const flip = newIds && newIds.size > 0;
     grid.classList.toggle('no-anim', !flip);
     grid.classList.toggle('swapping', swapping);
@@ -504,8 +510,7 @@
     $('#count').textContent = `${shown} / ${capacity}장`;
     $('#progress').max = capacity;
     $('#progress').value = shown;
-    const direction = activeSettings().timeDirection === 'up' ? '1월 ↑ 12월' : '1월 ↓ 12월';
-    $('#frame-quota').textContent = `${direction} · 월 ${slots.length / MONTHS}장씩` +
+    $('#frame-quota').textContent = `월 ${slots.length / MONTHS}장씩` +
       (shown < list.length ? ` · 달력에만 표시된 사진 ${list.length - shown}장` : '');
     const theme = albumTheme(activeSettings());
     const name = activeName();
@@ -929,11 +934,12 @@
   function renderSettingsPreview() {
     const shape = settingsForm.elements.shape.value;
     const capacity = normalizeCapacity(Number($('#capacity').value));
-    const { cols, rows, slots, decor } = timeLayout(layoutOf(shape, capacity), timeDirectionSelect.value);
+    const { cols, rows, slots, decor, monthOrder } = timeLayout(layoutOf(shape, capacity), timeDirectionSelect.value);
     const theme = albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
       frameColor: frameColorSelect.value });
     applyTheme(themePreview, theme);
-    const sample = themePreview.firstElementChild;
+    const sample = $('#theme-sample');
+    renderMonthKey(previewKey, monthOrder);
     sample.dataset.shape = shape;
     sample.style.setProperty('--frame-motif', FrameImage.motifImage(shape, theme));
     sample.style.setProperty('--pixel-pattern', Pixels.patternUrl(shape));
