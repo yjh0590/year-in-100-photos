@@ -3,7 +3,75 @@
 // 칸 번호는 위에서 아래, 왼쪽에서 오른쪽 순서로 매긴다.
 (function () {
   const MAX_SLOTS = 120;
-  const centered = (width, n) => '.'.repeat((width - n) / 2) + '#'.repeat(n) + '.'.repeat((width - n) / 2);
+  function centeredRow(width, cells) {
+    const margin = '.'.repeat((width - cells.length) / 2);
+    return margin + cells + margin;
+  }
+  const centered = (width, n) => centeredRow(width, '#'.repeat(n));
+  // 작은 액자는 사진과 장식의 위치를 직접 정해 리본, 꼭짓점과 가지의 여백을 남긴다.
+  const SMALL_LAYOUTS = {
+    heart: {
+      12: ['##.##', '##+##', '.###.', '..#..'],
+      24: ['.##.##.', '###.###', '#######', '.#####.', '..+#+..', '...#...'],
+      36: ['.###.###.', '####.####', '#########', '.#######.', '..#####..', '....#....'],
+    },
+    tree: {
+      12: ['...+...', '...#...', '..###..', '..+#+..', '..###..', '.+###+.', '...#...'],
+      24: ['....+....', '....#....', '...###...', '....#....', '..#####..', '...###...', '.#######.', '..+###+..', '....#....'],
+      36: ['.....+.....', '.....#.....', '....###....', '...#####...', '....###....', '..#######..', '...#####...', '.#########.', '....###....'],
+    },
+    gift: {
+      12: ['.#..#.', '..++..', '######', '.#..#.', '.#..#.'],
+      24: ['.++.++.', '..#.#..', '...#...', '#######', '.##+##.', '.##+##.', '.##+##.', '..#+#..'],
+      36: ['..++.++..', '..##.##..', '....#....', '#########', '.###+###.', '.###+###.', '.###+###.', '..##+##..'],
+    },
+    ornament: {
+      12: ['..+..', '..#..', '.###.', '#####', '.###.', '..+..'],
+      24: ['...+...', '..###..', '...#...', '..###..', '.#####.', '#######', '.#####.', '..+++..'],
+      36: ['....+....', '...###...', '....#....', '..#####..', '.#######.', '#########', '.#######.', '..+###+..', '....#....'],
+    },
+    sunrise: {
+      12: ['...+...', '..###..', '.#####.', '.......', '.##.##.', '..+++..'],
+      24: ['....+....', '...###...', '..#####..', '.#######.', '.........', '.###.###.', '...###...'],
+      36: ['.....+.....', '....###....', '...#####...', '..#######..', '.#########.', '...........', '.####.####.', '...##.##...'],
+    },
+    snowflake: {
+      12: ['...#...', '.#.+.#.', '..###..', '...+...', '..###..', '.#.+.#.', '...#...'],
+      24: ['....#....', '.#..#..#.', '..#.#.#..', '...###...', '..##+##..', '...###...', '..#.#.#..', '.#..#..#.', '....#....'],
+      36: ['.....#.....', '.#.#.#.#.#.', '..##.#.##..', '...#####...', '...##+##...', '...#####...', '..##.#.##..', '.#.#.#.#.#.', '.....#.....'],
+    },
+    star: {
+      12: ['...+...', '...#...', '..+#+..', '##+#+##', '.#####.', '..+.+..'],
+      24: ['....+....', '....#....', '...###...', '#########', '.#######.', '..##.##..', '..+...+..'],
+      36: ['.....+.....', '.....#.....', '.....#.....', '....###....', '###########', '.#########.', '..#######..', '...##+##...', '...+...+...'],
+    },
+  };
+
+  // 큰 트리는 가지가 세 번 좁아지고, 해돋이는 수평선 아래에 물결 자리를 둔다.
+  const ROW_PROFILES = {
+    tree: {
+      48: [1, 3, 5, 3, 7, 7, 5, 11, 3, 3],
+      60: [1, 3, 5, 7, 3, 7, 9, 5, 11, 3, 3, 3],
+      72: [1, 3, 5, 7, 5, 7, 9, 7, 11, 11, 3, 3],
+      84: [1, 3, 5, 7, 5, 7, 9, 11, 7, 11, 13, 3, 1, 1],
+      96: [1, 3, 5, 7, 9, 5, 7, 9, 11, 7, 11, 15, 3, 3],
+      108: [1, 3, 5, 7, 9, 5, 7, 9, 13, 7, 11, 13, 15, 3],
+      120: [1, 3, 5, 7, 9, 5, 9, 9, 13, 7, 11, 15, 17, 3, 3, 3],
+    },
+    sunrise: {
+      48: [3, 5, 7, 9, 11, 0, 7, 5, 1],
+      60: [3, 5, 7, 9, 11, 13, 0, 7, 5],
+      72: [3, 5, 7, 9, 11, 13, 0, 9, 7, 5, 3],
+      84: [3, 5, 7, 9, 11, 13, 15, 0, 9, 7, 5],
+      96: [3, 5, 7, 9, 11, 13, 15, 0, 13, 11, 9],
+      108: [3, 5, 7, 9, 11, 13, 15, 17, 0, 11, 9, 5, 3],
+    },
+  };
+  // 상자는 사진, 중앙 리본은 작은 장식으로 유지한다.
+  const GIFT_SIZES = {
+    48: [9, 2, 5], 60: [11, 2, 5], 72: [13, 2, 5], 84: [13, 3, 6],
+    96: [15, 2, 6], 108: [15, 2, 7], 120: [15, 2, 8],
+  };
   const snowflakeTop = ['........#', '......###', '........#', '##......#', '.###....#', '..####.##', '....#####', '....#####'];
   const snowflakeRows = [...snowflakeTop, '.....####', ...[...snowflakeTop].reverse()]
     .map((half) => half + [...half].reverse().join(''));
@@ -75,9 +143,9 @@
     shape.inside = (x, y) => rows[Math.floor(y)]?.[Math.floor(x)] === '#';
   }
 
-  function readSlots(rows) {
+  function readSlots(rows, marker = '#') {
     const slots = [];
-    rows.forEach((line, r) => [...line].forEach((ch, c) => { if (ch === '#') slots.push({ r, c }); }));
+    rows.forEach((line, r) => [...line].forEach((ch, c) => { if (ch === marker) slots.push({ r, c }); }));
     return slots;
   }
 
@@ -141,7 +209,7 @@
           let width = 0;
           for (let c = 0; c < cols; c++) width += cover.some((line) => line[c] >= threshold);
           if (width < (shape.minCols || 3)) continue;
-          const score = error / cells + .1 * extra / count + .04 * Math.abs(rows - base);
+          const score = error / cells + .3 * extra / count + .04 * Math.abs(rows - base);
           if (!best || score < best.score) best = { score, cols, rows, cover, threshold };
         }
       }
@@ -191,8 +259,27 @@
     if (key === 'wide') return rectangle(count, Math.min(count, Math.round(Math.sqrt(count * 4))));
     if (key === 'tall') return rectangle(count, Math.max(1, Math.round(Math.sqrt(count / 4))));
     const id = `${key}:${count}`;
-    if (!cache.has(id)) cache.set(id, fitLayout(SHAPES[key], count));
+    if (!cache.has(id)) cache.set(id, templateLayout(key, count) || fitLayout(SHAPES[key], count));
     return cache.get(id);
+  }
+
+  function templateLayout(key, count) {
+    let pattern = SMALL_LAYOUTS[key]?.[count];
+    const profile = ROW_PROFILES[key]?.[count];
+    if (profile) {
+      const width = Math.max(...profile);
+      pattern = profile.map((n) => n ? centered(width, n) : '.'.repeat(width));
+    }
+    const gift = key === 'gift' && GIFT_SIZES[count];
+    if (gift) {
+      const [width, lowerBow, height] = gift;
+      const pair = (n, gap) => centeredRow(width, '#'.repeat(n) + '.'.repeat(gap) + '#'.repeat(n));
+      const halfBody = '#'.repeat((width - 3) / 2);
+      pattern = [pair(2, 3), pair(lowerBow, 1), centered(width, 1), '#'.repeat(width),
+        ...Array(height).fill(`.${halfBody}+${halfBody}.`)];
+    }
+    if (!pattern) return null;
+    return { cols: pattern[0].length, rows: pattern.length, slots: readSlots(pattern), decor: readSlots(pattern, '+') };
   }
 
   function fitLayout(shape, count) {

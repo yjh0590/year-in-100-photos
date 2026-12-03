@@ -146,9 +146,10 @@
     layout.decor.forEach(({ r, c }, i) => {
       const x = FRAME + MAT + c * (CELL_W + GAP);
       const y = FRAME + MAT + r * (CELL_H + GAP);
-      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, theme.trim);
-      fillRounded(ctx, x, y, CELL_W, CELL_H, 12, 'rgba(255,255,255,.45)'); // 화면의 장식 칸 색과 맞춘다
-      Pixels.draw(ctx, Pixels.decorIcon(i), x + CELL_W * .2, y + (CELL_H - CELL_W * .6) / 2, CELL_W * .6);
+      const inset = shape === 'gift' ? .34 : .12;
+      fillRounded(ctx, x + CELL_W * inset, y + CELL_H * .1, CELL_W * (1 - 2 * inset), CELL_H * .8, 12, `${theme.trim}88`);
+      const icon = Pixels.decorIcon(shape, i);
+      if (icon) Pixels.draw(ctx, icon, x + CELL_W * .31, y + (CELL_H - CELL_W * .38) / 2, CELL_W * .38);
     });
 
     ctx.fillStyle = theme.border;

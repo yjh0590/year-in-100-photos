@@ -72,9 +72,8 @@
     }
   }
 
-  // 장식 칸에 쓸 아이콘을 칸 순서대로 돌려 가며 고른다.
-  const DECOR = ['heart', 'sparkle', 'flower', 'star', 'ribbon', 'cherry', 'cloud', 'pinkSparkle'];
-  const decorIcon = (index) => DECOR[index % DECOR.length];
+  const ACCENTS = { heart: 'heart', tree: 'star', ornament: 'sparkle', sunrise: 'sparkle', snowflake: 'sparkle', star: 'star' };
+  const decorIcon = (shape, index) => index === 0 ? ACCENTS[shape] : undefined;
 
   document.documentElement.style.setProperty('--pixel-pattern', patternUrl);
   window.Pixels = { NAMES, url, draw, drawPattern, decorIcon };

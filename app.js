@@ -298,12 +298,13 @@
   }
 
   // 도형 윤곽을 채우는 장식 칸. 사진은 들어가지 않는다.
-  function decorCell(r, c, index) {
+  function decorCell(r, c, shape, index) {
     const cell = document.createElement('span');
     cell.className = 'decor';
     cell.setAttribute('aria-hidden', 'true');
     cell.style.gridArea = `${r + 1} / ${c + 1}`;
-    cell.style.setProperty('--icon', Pixels.url(Pixels.decorIcon(index)));
+    const icon = Pixels.decorIcon(shape, index);
+    if (icon) cell.style.setProperty('--icon', Pixels.url(icon));
     return cell;
   }
 
@@ -336,7 +337,7 @@
       }
       grid.appendChild(cell);
     });
-    layout.decor.forEach(({ r, c }, i) => grid.appendChild(decorCell(r, c, i)));
+    layout.decor.forEach(({ r, c }, i) => grid.appendChild(decorCell(r, c, shape, i)));
     if (flip) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         grid.querySelectorAll('.cell[data-id]:not(.filled)').forEach((c) => c.classList.add('filled'));
@@ -900,6 +901,7 @@
       frameColor: frameColorSelect.value });
     applyTheme(themePreview, theme);
     const sample = themePreview.firstElementChild;
+    sample.dataset.shape = shape;
     sample.style.setProperty('--frame-motif', FrameImage.motifImage(shape, theme));
     sample.style.setProperty('--preview-cols', cols);
     sample.style.setProperty('--preview-size', `min(${9 / cols}rem, ${6 / rows}rem)`);
@@ -907,7 +909,7 @@
       const cell = document.createElement('span');
       cell.style.gridArea = `${r + 1} / ${c + 1}`;
       return cell;
-    }), ...decor.map(({ r, c }, i) => decorCell(r, c, i)));
+    }), ...decor.map(({ r, c }, i) => decorCell(r, c, shape, i)));
   }
 
   settingsForm.addEventListener('submit', async (event) => {
