@@ -1,13 +1,13 @@
 {
-  "name": "100장의 연말정산",
-  "short_name": "100장",
-  "description": "한 해를 사진 100장으로 정리해 폴라로이드 액자 한 장으로 만듭니다.",
+  "name": "한 해 한 장",
+  "short_name": "한 해 한 장",
+  "description": "간직하고 싶은 사진을 골라 나만의 액자 한 장을 만드세요.",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#e9e4da",
-  "theme_color": "#1d1a17",
+  "background_color": "#f7f5ed",
+  "theme_color": "#f7f5ed",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

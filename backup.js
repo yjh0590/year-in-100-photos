@@ -1,6 +1,7 @@
 // 백업 파일(JSON) 만들기와 읽기. 사진은 이미 EXIF가 빠진 JPEG를 data URL로 담는다.
 (function () {
-  const FORMAT = 'year-in-100-photos';
+  const FORMAT = 'year-in-a-frame';
+  const LEGACY_FORMAT = 'year-in-100-photos';
   const ALBUM_RE = /^[0-9A-Za-z가-힣 ._-]{1,20}$/;
   const TAKEN_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
   const IMAGE_PREFIX = 'data:image/jpeg;base64,';
@@ -21,7 +22,7 @@
     return new Blob([bytes], { type: 'image/jpeg' });
   }
 
-  async function toFile(photos, albums, shapes) {
+  async function toFile(photos, albums, settings) {
     const list = [];
     for (const p of photos) {
       list.push({
@@ -29,9 +30,9 @@
         pos: p.pos, crop: p.crop, image: await blobToDataUrl(p.blob),
       });
     }
-    const data = { format: FORMAT, version: 1, exportedAt: new Date().toISOString(), albums, shapes, photos: list };
+    const data = { format: FORMAT, version: 2, exportedAt: new Date().toISOString(), albums, settings, photos: list };
     const day = new Date().toISOString().slice(0, 10);
-    return new File([JSON.stringify(data)], `year-in-100-photos-backup-${day}.json`, { type: 'application/json' });
+    return new File([JSON.stringify(data)], `${FORMAT}-backup-${day}.json`, { type: 'application/json' });
   }
 
   const clampPct = (v) => Math.min(100, Math.max(0, Number(v)));
@@ -44,7 +45,7 @@
     } catch (_) {
       throw new Error('백업 파일을 읽을 수 없습니다.');
     }
-    if (!data || data.format !== FORMAT || !Array.isArray(data.photos)) {
+    if (!data || ![FORMAT, LEGACY_FORMAT].includes(data.format) || !Array.isArray(data.photos)) {
       throw new Error('이 페이지에서 만든 백업 파일이 아닙니다.');
     }
 
@@ -63,7 +64,7 @@
           takenAt: p.takenAt,
           memo: typeof p.memo === 'string' ? p.memo.slice(0, 40) : '',
           addedAt: Number.isFinite(p.addedAt) ? p.addedAt : Date.now(),
-          pos: Number.isInteger(p.pos) && p.pos >= 0 && p.pos < 100 ? p.pos : undefined,
+          pos: Number.isInteger(p.pos) && p.pos >= 0 && p.pos < Shapes.MAX_SLOTS ? p.pos : undefined,
           crop: p.crop && Number.isFinite(p.crop.x) && Number.isFinite(p.crop.y)
             ? { x: clampPct(p.crop.x), y: clampPct(p.crop.y) } : undefined,
           blob: dataUrlToBlob(p.image),
@@ -74,11 +75,17 @@
     }
 
     const albums = Array.isArray(data.albums) ? data.albums.filter((a) => typeof a === 'string' && ALBUM_RE.test(a)) : [];
-    const shapes = {};
-    if (data.shapes && typeof data.shapes === 'object') {
-      for (const [a, s] of Object.entries(data.shapes)) if (ALBUM_RE.test(a) && typeof s === 'string') shapes[a] = s;
+    const settings = Object.create(null);
+    if (data.settings && typeof data.settings === 'object') {
+      for (const [name, value] of Object.entries(data.settings)) {
+        if (ALBUM_RE.test(name) && value && typeof value === 'object') settings[name] = value;
+      }
+    } else if (data.shapes && typeof data.shapes === 'object') {
+      for (const [name, shape] of Object.entries(data.shapes)) {
+        if (ALBUM_RE.test(name) && typeof shape === 'string') settings[name] = { shape };
+      }
     }
-    return { photos, albums, shapes, skipped };
+    return { photos, albums, settings, skipped };
   }
 
   window.Backup = { toFile, parse, ALBUM_RE };

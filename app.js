@@ -1,19 +1,26 @@
 (function () {
-  const MAX = 100;
+  const LEGACY_CAPACITY = 100;
+  const MIN_CAPACITY = 4;
   const MAX_SIDE = 900;      // 저장할 사진의 긴 변(px)
-  const MONTH_TARGET = 8;    // 100장 ÷ 12달 ≈ 8장
   const BACKUP_NUDGE_DAYS = 14;
-  const { SHAPES, layoutOf } = window.Shapes;
+  const { SHAPES, MAX_SLOTS: MAX_CAPACITY, layoutOf } = window.Shapes;
+  const { THEMES, applyTheme } = window.Themes;
 
   const $ = (sel) => document.querySelector(sel);
   const grid = $('#grid');
   const frameView = $('#frame-view');
   const monthView = $('#month-view');
+  const monthList = $('#month-list');
+  const addBtn = $('#add-btn');
   const fileInput = $('#file-input');
   const notice = $('#notice');
   const detail = $('#detail');
   const albumSelect = $('#album-select');
   const shapeSelect = $('#shape-select');
+  const categorySelect = $('#category-select');
+  const themePreview = $('#theme-preview');
+  const settingsDialog = $('#settings-dialog');
+  const settingsForm = $('#settings-form');
   const swapBtn = $('#swap-btn');
   const exportBtn = $('#export-btn');
   const exportDialog = $('#export-dialog');
@@ -25,26 +32,35 @@
   let view = 'frame';
   let swapping = false;
   let swapFrom = null;      // 자리 바꾸기에서 먼저 고른 칸 번호
+  let selecting = false;
+  const selectedPhotos = new Set();
   let openId = null;
   let readyFile = null;     // 공유가 막혀 다시 눌러야 하는 이미지
+  let creating = false;
+  let importing = false;
+  let exporting = false;
+  let saving = false;
+  let shared = null;
+  let refreshing = false;
 
   // ---------- 데이터 ----------
 
   const byDate = (a, b) => a.takenAt.localeCompare(b.takenAt) || a.addedAt - b.addedAt;
-  const current = () => all.filter((p) => p.album === album).sort(byDate);
+  const activeName = () => shared?.name || album;
+  const current = () => (shared ? [...shared.photos] : all.filter((p) => p.album === album)).sort(byDate);
 
   // 직접 옮긴 사진(pos)은 그 칸에, 나머지는 날짜순으로 빈 칸을 앞에서부터 채운다.
-  function arrange(list) {
-    const slots = Array(MAX).fill(null);
+  function arrange(list, capacity = activeSettings().capacity) {
+    const slots = Array(capacity).fill(null);
     const rest = [];
     for (const p of list) {
-      if (Number.isInteger(p.pos) && p.pos >= 0 && p.pos < MAX && !slots[p.pos]) slots[p.pos] = p;
+      if (Number.isInteger(p.pos) && p.pos >= 0 && p.pos < capacity && !slots[p.pos]) slots[p.pos] = p;
       else rest.push(p);
     }
     let i = 0;
     for (const p of rest) {
-      while (i < MAX && slots[i]) i++;
-      if (i >= MAX) break;
+      while (i < capacity && slots[i]) i++;
+      if (i >= capacity) break;
       slots[i] = p;
     }
     return slots;
@@ -63,7 +79,31 @@
 
   function shapeOf(name) {
     const s = localStorage.getItem('shape:' + name) || localStorage.getItem('shape');
-    return SHAPES[s] ? s : 'square';
+    return Object.hasOwn(SHAPES, s) ? s : 'square';
+  }
+
+  function validCapacity(value) {
+    return Number.isInteger(value) && value >= MIN_CAPACITY && value <= MAX_CAPACITY;
+  }
+
+  function capacityOf(name) {
+    const saved = Number(localStorage.getItem('capacity:' + name));
+    return validCapacity(saved) ? saved : LEGACY_CAPACITY;
+  }
+
+  function categoryOf(name) {
+    const saved = localStorage.getItem('category:' + name);
+    return Object.hasOwn(THEMES, saved) ? saved : 'personal';
+  }
+
+  function activeSettings() {
+    return shared?.settings || { capacity: capacityOf(album), category: categoryOf(album), shape: shapeOf(album) };
+  }
+
+  function storeSettings(name, { capacity, category, shape }) {
+    localStorage.setItem('capacity:' + name, String(capacity));
+    localStorage.setItem('category:' + name, category);
+    localStorage.setItem('shape:' + name, shape);
   }
 
   function mostCommonYear(list) {
@@ -81,6 +121,42 @@
   function dropUrl(id) {
     if (urls.has(id)) URL.revokeObjectURL(urls.get(id));
     urls.delete(id);
+  }
+
+  async function savePhotos({ upsert = [], remove = [], settings } = {}) {
+    saving = true;
+    updateActions();
+    try {
+      if (shared) {
+        shared = await SharedAlbum.change(shared, { upsert, remove, settings });
+      } else {
+        if (upsert.length) await Store.putMany(upsert);
+        if (remove.length) await Store.removeMany(remove);
+        const records = new Map(all.map((photo) => [photo.id, photo]));
+        for (const id of remove) records.delete(id);
+        for (const photo of upsert) records.set(photo.id, photo);
+        all = [...records.values()];
+      }
+      remove.forEach(dropUrl);
+    } finally {
+      saving = false;
+      updateActions();
+    }
+  }
+
+  function shareError(err) {
+    if (err.status === 409) return '다른 사람이 먼저 수정했습니다. 최신 액자를 확인하고 다시 시도해 주세요.';
+    if (err.status === 404 && err.code === 'album_not_found') return '이 링크로 열 수 있는 공유 액자가 없습니다.';
+    if (err.status === 413) return '공유 액자의 저장 공간이 부족합니다. 사진을 몇 장 줄여 다시 시도해 주세요.';
+    if (err.code === 'album_full') return '공유 액자에 빈 자리가 없습니다.';
+    if (err.status === 429) return '공유 액자 만들기가 제한되었습니다. 잠시 뒤 다시 시도해 주세요.';
+    if (err.status === 503) return '다른 사진을 저장하는 중입니다. 잠시 뒤 다시 시도해 주세요.';
+    return '공유 서버에 연결하거나 변경사항을 저장하지 못했습니다.';
+  }
+
+  function saveError(err) {
+    say(shared ? shareError(err) : '변경사항을 저장하지 못했습니다.');
+    if (err.status === 409) refreshShared();
   }
 
   function localIso(date) {
@@ -108,9 +184,12 @@
   }
 
   async function addFiles(fileList) {
+    if (importing || saving) return;
     const files = [...fileList].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
-    const room = MAX - current().length;
+    const target = activeName();
+    const capacity = activeSettings().capacity;
+    const room = capacity - current().length;
     if (room <= 0) {
       say('이 액자는 꽉 찼습니다. 사진을 빼거나 새 액자를 만들어 넣어 주세요.');
       return;
@@ -118,35 +197,46 @@
 
     const picked = files.slice(0, room);
     const newIds = new Set();
+    const pending = [];
     let failed = 0;
+    importing = true;
+    updateActions();
     say(`사진 ${picked.length}장을 넣는 중…`);
 
     for (const file of picked) {
       try {
         const photo = {
-          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
           blob: await shrink(file),
-          album,
+          album: target,
           takenAt: (await Exif.readTakenAt(file)) || localIso(new Date(file.lastModified)),
           memo: '',
           addedAt: Date.now(),
         };
-        await Store.put(photo);
-        all.push(photo);
-        newIds.add(photo.id);
+        pending.push(photo);
       } catch (err) {
         console.error(err);
         failed++;
       }
     }
 
-    if (newIds.size) askPersist();
+    try {
+      if (pending.length) await savePhotos({ upsert: pending });
+      pending.forEach((photo) => newIds.add(photo.id));
+    } catch (err) {
+      importing = false;
+      updateActions();
+      saveError(err);
+      return;
+    }
+    importing = false;
+    if (!shared && newIds.size) askPersist();
     render({ newIds });
 
     const parts = [`${newIds.size}장을 넣었습니다.`];
     if (files.length > room) parts.push(`자리가 모자라 ${files.length - room}장은 넣지 않았습니다.`);
     if (failed) parts.push(`${failed}장은 열 수 없는 형식이었습니다.`);
-    if (current().length === MAX) parts.push('100칸이 다 찼습니다. 저장·공유해 보세요.');
+    if (current().length === capacity) parts.push('액자가 다 찼습니다. 저장·공유해 보세요.');
     say(parts.join(' '));
   }
 
@@ -168,23 +258,29 @@
     const front = photo
       ? `<div class="face front"><img src="${urlOf(photo)}" alt="" loading="lazy"${cropStyle(photo)}><span class="stamp">${shortDate(photo.takenAt)}</span></div>`
       : '<div class="face front"></div>';
-    btn.innerHTML = `<div class="card"><div class="face back">${String(slot + 1).padStart(3, '0')}</div>${front}</div>`;
+    btn.innerHTML = `<div class="card"><div class="face back" aria-hidden="true"></div>${front}</div>`;
     btn.setAttribute('aria-label', photo
       ? `${slot + 1}번 칸, ${photo.takenAt.slice(0, 10)}${photo.memo ? ', ' + photo.memo : ''}`
-      : `${slot + 1}번 빈 칸${swapping ? '' : ', 사진 넣기'}`);
-    if (photo) btn.dataset.id = photo.id;
+      : `${slot + 1}번 빈 칸${swapping || selecting ? '' : ', 사진 넣기'}`);
+    if (photo) {
+      btn.dataset.id = photo.id;
+      if (selecting) btn.setAttribute('aria-pressed', String(selectedPhotos.has(photo.id)));
+    } else if (selecting) {
+      btn.disabled = true;
+    }
     if (swapping && slot === swapFrom) btn.classList.add('picked');
     return btn;
   }
 
   function renderFrame(slots, newIds) {
-    const shape = shapeOf(album);
-    const layout = layoutOf(shape);
+    const { shape } = activeSettings();
+    const layout = layoutOf(shape, slots.length);
     const flip = newIds && newIds.size > 0;
     grid.classList.toggle('no-anim', !flip);
     grid.classList.toggle('swapping', swapping);
     grid.dataset.shape = shape;
     grid.style.setProperty('--cols', layout.cols);
+    grid.style.setProperty('--rows', layout.rows);
     grid.innerHTML = '';
     let order = 0;
     layout.slots.forEach(({ r, c }, i) => {
@@ -206,9 +302,9 @@
   }
 
   function renderMonths(list, slots) {
-    monthView.innerHTML = '';
+    monthList.innerHTML = '';
     if (!list.length) {
-      monthView.innerHTML = '<p class="empty-state">아직 넣은 사진이 없습니다. 위의 “사진 넣기”를 눌러 시작하세요.</p>';
+      monthList.innerHTML = '<p class="empty-state">아직 넣은 사진이 없습니다. 위의 “사진 넣기”를 눌러 시작하세요.</p>';
       return;
     }
     const slotOf = new Map(slots.map((p, i) => [p && p.id, i]));
@@ -238,45 +334,92 @@
         }
         box.appendChild(wrap);
       }
-      monthView.appendChild(section);
+      monthList.appendChild(section);
     }
   }
 
-  // 달마다 몇 장 넣었는지 막대로 보여 준다. 점선은 한 달 목표(8장).
   function renderBars(list) {
     const counts = Array(12).fill(0);
     list.forEach((p) => counts[Number(p.takenAt.slice(5, 7)) - 1]++);
-    const top = MONTH_TARGET * 1.5;
+    const target = Math.max(1, Math.round(activeSettings().capacity / 12));
+    const top = Math.max(target * 1.5, ...counts);
+    $('#month-target').textContent = `월별 목표 · ${target}장`;
     $('#bars').innerHTML = counts.map((n, m) =>
-      `<button type="button" class="bar${n ? '' : ' empty'}${n >= MONTH_TARGET ? ' full' : ''}" data-month="${m + 1}" aria-label="${m + 1}월 ${n}장">` +
+      `<button type="button" class="bar${n ? '' : ' empty'}${n >= target ? ' full' : ''}" data-month="${m + 1}" aria-label="${m + 1}월 ${n}장">` +
       `<span class="bar-track"><span class="bar-fill" style="--h:${Math.min(n, top) / top}"></span></span>` +
       `<span class="bar-n">${n}</span><span class="bar-m">${m + 1}월</span></button>`).join('');
-    $('#bars').style.setProperty('--target', MONTH_TARGET / top);
+    $('#bars').style.setProperty('--target', target / top);
   }
 
   function renderAlbumSelect() {
-    albumSelect.innerHTML = albumNames().map((a) => `<option value="${a}">${a}</option>`).join('') +
-      '<option value="__new">+ 새 액자</option>';
+    const names = albumNames();
+    albumSelect.replaceChildren();
+    for (const [key, { label }] of Object.entries(THEMES)) {
+      const matching = names.filter((name) => categoryOf(name) === key);
+      if (!matching.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = label;
+      group.append(...matching.map((name) => new Option(name, name)));
+      albumSelect.append(group);
+    }
+    const links = recentInvites();
+    if (links.length) {
+      const group = document.createElement('optgroup');
+      group.label = '공유 액자';
+      group.append(...links.map(({ name, token }) => new Option(name, `share:${token}`)));
+      albumSelect.append(group);
+    }
+    albumSelect.append(new Option('+ 새 액자 만들기', ''));
     albumSelect.value = album;
-    shapeSelect.value = shapeOf(album);
+  }
+
+  function updateActions(list = current()) {
+    const busy = importing || saving;
+    addBtn.disabled = busy;
+    albumSelect.disabled = busy;
+    $('#leave-shared').disabled = busy || exporting;
+    $('#settings-btn').disabled = busy;
+    $('#invite-btn').disabled = busy || !activeName();
+    exportBtn.disabled = exporting || busy || list.length === 0;
+    $('#show-btn').disabled = busy || list.length === 0;
+    swapBtn.disabled = busy || list.length === 0;
+    $('#select-delete-btn').disabled = busy || selecting || list.length === 0;
+    $('#backup-btn').disabled = busy || !activeName();
+    $('#restore-btn').disabled = busy;
+    $('#reorder-btn').disabled = busy || !list.some((p) => Number.isInteger(p.pos));
+    $('#clear-btn').disabled = busy || list.length === 0;
+    renderSelection();
   }
 
   function render({ newIds = null } = {}) {
     resetExport();
     const list = current();
     const slots = arrange(list);
-    $('#count').textContent = list.length;
-    $('#year-label').textContent = album;
-    document.title = `${album} 100장의 연말정산`;
-    exportBtn.disabled = list.length === 0;
-    $('#show-btn').disabled = list.length === 0;
-    swapBtn.disabled = list.length === 0;
-    $('#backup-btn').disabled = all.length === 0;
-    $('#reorder-btn').disabled = !list.some((p) => Number.isInteger(p.pos));
-    $('#clear-btn').disabled = list.length === 0;
-    swapBtn.setAttribute('aria-pressed', String(swapping));
+    if (selecting) {
+      const present = new Set(list.map((photo) => photo.id));
+      for (const id of selectedPhotos) if (!present.has(id)) selectedPhotos.delete(id);
+      if (!list.length) stopSelection();
+    }
+    $('#count').textContent = `${list.length} / ${slots.length}장`;
+    $('#progress').max = slots.length;
+    $('#progress').value = list.length;
+    const theme = THEMES[activeSettings().category];
+    const name = activeName();
+    applyTheme(document.documentElement, theme);
+    $('#category-label').textContent = shared ? `${theme.label} · 공유 액자` : theme.label;
+    $('#album-title').textContent = name ? `${name} 액자` : '내 액자';
+    document.title = name ? `${name} 액자 | 한 해 한 장` : '한 해 한 장';
+    $('#invite-btn').textContent = shared ? '초대 링크' : '함께 꾸미기';
+    $('#restore-btn').hidden = Boolean(shared);
+    $('#restore-input').disabled = Boolean(shared);
+    $('#private-note').hidden = Boolean(shared);
+    $('#shared-note').hidden = !shared;
+    $('#leave-shared').hidden = !shared;
+    albumSelect.hidden = Boolean(shared);
+    updateActions(list);
+    $('#finish-swap').hidden = !swapping;
     swapBtn.textContent = swapping ? '자리 바꾸기 끝내기' : '자리 바꾸기';
-    renderAlbumSelect();
+    if (!shared) renderAlbumSelect();
     renderBars(list);
     frameView.hidden = view !== 'frame';
     monthView.hidden = view !== 'month';
@@ -298,6 +441,19 @@
     swapFrom = null;
   }
 
+  function stopSelection() {
+    selecting = false;
+    selectedPhotos.clear();
+  }
+
+  function renderSelection() {
+    const busy = importing || saving;
+    $('#selection-bar').hidden = !selecting;
+    $('#selection-count').textContent = `${selectedPhotos.size}장 선택`;
+    $('#cancel-selection').disabled = busy;
+    $('#delete-selected').disabled = busy || !selectedPhotos.size;
+  }
+
   async function pickForSwap(slot) {
     const slots = arrange(current());
     if (swapFrom === null) {
@@ -314,13 +470,14 @@
       return;
     }
     // 지금 자리를 모두 고정한 뒤 두 칸만 맞바꾼다. 그래야 다른 사진이 밀리지 않는다.
-    slots.forEach((p, i) => { if (p) p.pos = i; });
-    const a = slots[swapFrom];
-    const b = slots[slot];
-    a.pos = slot;
-    if (b) b.pos = swapFrom;
-    await Store.putMany(slots.filter(Boolean));
-    say(b ? `${swapFrom + 1}번과 ${slot + 1}번 칸을 맞바꿨습니다.` : `${slot + 1}번 칸으로 옮겼습니다.`);
+    const from = swapFrom;
+    const occupied = Boolean(slots[slot]);
+    [slots[from], slots[slot]] = [slots[slot], slots[from]];
+    const upsert = slots.flatMap((photo, pos) => photo ? [{ ...photo, pos }] : []);
+    try {
+      await savePhotos({ upsert });
+      say(occupied ? `${from + 1}번과 ${slot + 1}번 칸을 맞바꿨습니다.` : `${slot + 1}번 칸으로 옮겼습니다.`);
+    } catch (err) { saveError(err); }
     swapFrom = null;
     render();
   }
@@ -386,26 +543,34 @@
   }
 
   detail.addEventListener('close', async () => {
-    const p = all.find((x) => x.id === openId);
+    const p = current().find((x) => x.id === openId);
     openId = null;
     if (!p || detail.returnValue !== 'save') return;
     const date = $('#detail-date').value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) p.takenAt = date + p.takenAt.slice(10);
-    p.memo = $('#detail-memo').value.trim();
-    p.crop = draft.x === 50 && draft.y === 50 ? undefined : { ...draft };
-    await Store.put(p);
-    render();
+    const updated = {
+      ...p,
+      takenAt: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date + p.takenAt.slice(10) : p.takenAt,
+      memo: $('#detail-memo').value.trim(),
+      crop: draft.x === 50 && draft.y === 50 ? undefined : { ...draft },
+    };
+    try {
+      await savePhotos({ upsert: [updated] });
+      render();
+    } catch (err) { saveError(err); }
   });
 
   $('#detail-delete').addEventListener('click', async () => {
     const id = openId;
-    if (!id || !confirm('이 사진을 액자에서 뺄까요?')) return;
-    await Store.removeMany([id]);
-    all = all.filter((p) => p.id !== id);
-    dropUrl(id);
-    detail.close('cancel');
-    render();
-    say('사진을 뺐습니다.');
+    if (!id || saving || !confirm('이 사진을 액자에서 뺄까요?')) return;
+    try {
+      await savePhotos({ remove: [id] });
+      detail.close('cancel');
+      render();
+      say('사진을 뺐습니다.');
+    } catch (err) {
+      detail.close('cancel');
+      saveError(err);
+    }
   });
 
   // ---------- 저장·공유 ----------
@@ -424,21 +589,23 @@
   }
 
   // 휴대폰에서는 공유 시트(사진 앱 저장, 메신저 보내기), 그 밖에는 내려받기.
-  async function deliver(file, firstTry) {
+  async function deliver(file, firstTry, title) {
     const touch = matchMedia('(pointer: coarse)').matches;
     if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: `${album} 100장의 연말정산` });
+        await navigator.share({ files: [file], title });
         say('공유 창에서 "이미지 저장"을 누르면 사진 앱에 들어갑니다.');
         return;
       } catch (err) {
         if (err.name === 'AbortError') { say('공유를 취소했습니다.'); return; }
         // 이미지를 만드는 사이 버튼을 누른 효력이 끝나면 공유가 막힌다. 한 번 더 누르게 한다.
         if (err.name === 'NotAllowedError' && firstTry) {
-          readyFile = file;
-          exportBtn.textContent = '눌러서 공유하기';
-          say('이미지가 준비됐습니다. 버튼을 한 번 더 눌러 주세요.');
-          return;
+          if (title === `${activeName()} 액자`) {
+            readyFile = { file, title };
+            exportBtn.textContent = '눌러서 공유하기';
+            say('이미지가 준비됐습니다. 버튼을 한 번 더 눌러 주세요.');
+            return;
+          }
         }
         console.error(err);
       }
@@ -447,43 +614,72 @@
     say('이미지를 저장했습니다. 위치 정보는 들어 있지 않습니다.');
   }
 
-  async function exportImage(ratio) {
-    exportBtn.disabled = true;
+  async function exportImage(size, format) {
+    const name = activeName();
+    const list = current();
+    const slots = arrange(list);
+    const title = `${name} 액자`;
+    const { shape, category } = activeSettings();
+    const theme = THEMES[category];
+    exporting = true;
+    updateActions(list);
     say('액자 이미지를 만드는 중…');
     try {
       const file = await FrameImage.build({
-        layout: layoutOf(shapeOf(album)),
-        slots: arrange(current()),
-        title: `${album} 100장의 연말정산`,
-        count: current().length,
-        ratio,
-        fileTag: album.replace(/[^0-9A-Za-z가-힣_-]/g, '_'),
+        layout: layoutOf(shape, slots.length),
+        slots,
+        title,
+        subtitle: `${theme.label} · ${list.length} / ${slots.length}장`,
+        theme,
+        size,
+        format,
+        fileTag: name.replace(/[^0-9A-Za-z가-힣_-]/g, '_'),
         shortDate,
       });
-      await deliver(file, true);
+      await deliver(file, true, title);
     } finally {
-      exportBtn.disabled = current().length === 0;
+      exporting = false;
+      updateActions();
     }
   }
 
+  function updateExportFormats() {
+    const isPaper = ['a4', 'b4'].includes($('#export-size').value);
+    const webp = $('#export-format option[value=webp]');
+    if (webp) webp.disabled = isPaper;
+    if (isPaper && $('#export-format').value === 'webp') $('#export-format').value = 'jpeg';
+    $('#export-note').textContent = isPaper
+      ? '인쇄할 때 배율을 실제 크기(100%)로 선택하세요.'
+      : '사진 앱이나 메신저로 공유하거나 파일로 내려받을 수 있어요.';
+  }
+
+  $('#export-size').addEventListener('change', updateExportFormats);
+
   exportBtn.addEventListener('click', () => {
     if (readyFile) {
-      const file = readyFile;
+      const { file, title } = readyFile;
       resetExport();
-      deliver(file, false);
+      deliver(file, false, title);
       return;
     }
-    const saved = localStorage.getItem('ratio') || 'frame';
-    const radio = exportDialog.querySelector(`input[value="${saved}"]`);
-    if (radio) radio.checked = true;
+    const size = $('#export-size');
+    const format = $('#export-format');
+    size.value = localStorage.getItem('ratio') || 'frame';
+    format.value = localStorage.getItem('export-format') || 'jpeg';
+    if (!size.value) size.value = 'frame';
+    if (!format.value) format.value = 'jpeg';
+    updateExportFormats();
+    exportDialog.returnValue = '';
     exportDialog.showModal();
   });
 
   exportDialog.addEventListener('close', () => {
     if (exportDialog.returnValue !== 'make') return;
-    const ratio = exportDialog.querySelector('input[name=ratio]:checked').value;
-    localStorage.setItem('ratio', ratio);
-    exportImage(ratio).catch((err) => {
+    const size = $('#export-size').value;
+    const format = $('#export-format').value;
+    localStorage.setItem('ratio', size);
+    localStorage.setItem('export-format', format);
+    exportImage(size, format).catch((err) => {
       console.error(err);
       say('이미지를 만들지 못했습니다.');
     });
@@ -493,44 +689,55 @@
 
   async function exportBackup() {
     say('백업 파일을 만드는 중…');
-    const names = albumNames();
-    const shapes = Object.fromEntries(names.map((a) => [a, shapeOf(a)]));
-    const file = await Backup.toFile(all, names, shapes);
+    const names = shared ? [shared.name] : albumNames();
+    const settings = shared ? { [shared.name]: shared.settings } : Object.fromEntries(names.map((a) => [
+      a, { shape: shapeOf(a), capacity: capacityOf(a), category: categoryOf(a) },
+    ]));
+    const photos = shared ? current() : all;
+    const file = await Backup.toFile(photos, names, settings);
     download(file);
-    localStorage.setItem('lastBackup', String(Date.now()));
-    say(`사진 ${all.length}장을 백업 파일로 저장했습니다. 브라우저를 지우거나 기기를 바꿔도 이 파일로 되살릴 수 있습니다.`);
+    if (!shared) localStorage.setItem('lastBackup', String(Date.now()));
+    say(`사진 ${photos.length}장을 백업 파일로 저장했습니다. 이 파일로 사진을 되살릴 수 있습니다.`);
   }
 
   async function restoreBackup(file) {
     const data = await Backup.parse(file);
-    if (!data.photos.length) throw new Error('백업 파일에 사진이 없습니다.');
-    if (!confirm(`백업에 있는 사진 ${data.photos.length}장을 지금 액자에 합칠까요? 같은 사진은 백업 내용으로 바뀝니다.`)) return;
+    if (!data.albums.length && !data.photos.length) throw new Error('백업 파일에 액자가 없습니다.');
+    if (!confirm(`백업에 있는 액자와 사진 ${data.photos.length}장을 불러올까요? 같은 사진은 백업 내용으로 바뀝니다.`)) return;
 
     const byId = new Map(all.map((p) => [p.id, p]));
-    const counts = {};
-    all.forEach((p) => { counts[p.album] = (counts[p.album] || 0) + 1; });
+    const counts = new Map();
+    all.forEach((p) => counts.set(p.album, (counts.get(p.album) || 0) + 1));
+    const imported = new Map();
+    for (const name of new Set([...data.albums, ...data.photos.map((p) => p.album)])) {
+      const saved = data.settings[name] || {};
+      const existing = counts.has(name);
+      const capacity = validCapacity(saved.capacity) ? saved.capacity : LEGACY_CAPACITY;
+      imported.set(name, {
+        capacity: existing ? capacityOf(name) : capacity,
+        category: existing ? categoryOf(name) : Object.hasOwn(THEMES, saved.category) ? saved.category : 'personal',
+        shape: existing ? shapeOf(name) : Object.hasOwn(SHAPES, saved.shape) ? saved.shape : shapeOf(name),
+      });
+    }
     const accepted = [];
     let full = 0;
     for (const p of data.photos) {
       const old = byId.get(p.id);
       const sameSpot = old && old.album === p.album;
-      if (!sameSpot && (counts[p.album] || 0) >= MAX) { full++; continue; }
-      if (old) counts[old.album]--;
-      counts[p.album] = (counts[p.album] || 0) + 1;
+      if (!sameSpot && (counts.get(p.album) || 0) >= imported.get(p.album).capacity) { full++; continue; }
+      if (old) counts.set(old.album, counts.get(old.album) - 1);
+      counts.set(p.album, (counts.get(p.album) || 0) + 1);
+      byId.set(p.id, p);
       accepted.push(p);
     }
     await Store.putMany(accepted);
-    for (const p of accepted) {
-      dropUrl(p.id);
-      byId.set(p.id, p);
-    }
+    accepted.forEach((p) => dropUrl(p.id));
     all = [...byId.values()];
-    rememberAlbums([...albumNames(), ...data.albums]);
-    for (const [a, s] of Object.entries(data.shapes)) {
-      if (SHAPES[s] && !localStorage.getItem('shape:' + a)) localStorage.setItem('shape:' + a, s);
-    }
+    rememberAlbums([...albumNames(), ...imported.keys()]);
+    for (const [name, settings] of imported) storeSettings(name, settings);
     if (!current().length && accepted.length) selectAlbum(accepted[0].album, false);
     askPersist();
+    stopSwap();
     render();
     const parts = [`사진 ${accepted.length}장을 불러왔습니다.`];
     if (full) parts.push(`액자가 꽉 차 ${full}장은 넣지 않았습니다.`);
@@ -541,6 +748,7 @@
   // ---------- 액자(연도) ----------
 
   function selectAlbum(name, doRender = true) {
+    if (album !== name) stopSelection();
     album = name;
     localStorage.setItem('album', album);
     rememberAlbums(albumNames());
@@ -548,25 +756,83 @@
     if (doRender) render();
   }
 
-  function createAlbum() {
-    const years = albumNames().map(Number).filter(Number.isInteger);
-    const suggestion = String(years.length ? Math.max(...years) + 1 : new Date().getFullYear());
-    const name = (prompt('새 액자 이름 (보통 연도)', suggestion) || '').trim();
-    if (!name) return false;
-    if (!Backup.ALBUM_RE.test(name)) {
-      alert('이름은 20자 이내의 한글·영문·숫자로 적어 주세요.');
-      return false;
-    }
-    selectAlbum(name);
-    say(`"${name}" 액자로 바꿨습니다.`);
-    return true;
+  function openSettings(isNew) {
+    creating = isNew;
+    const photos = isNew ? 0 : current().length;
+    const settings = activeSettings();
+    $('#settings-title').textContent = isNew ? '새 액자 만들기' : '액자 설정';
+    $('#name-field').hidden = !isNew;
+    $('#album-name').value = isNew ? '' : activeName();
+    $('#album-name').required = isNew;
+    categorySelect.value = isNew ? 'personal' : settings.category;
+    applyTheme(themePreview, THEMES[categorySelect.value]);
+    shapeSelect.value = isNew ? 'square' : settings.shape;
+    const input = $('#capacity');
+    input.min = Math.max(MIN_CAPACITY, photos);
+    input.max = MAX_CAPACITY;
+    input.value = isNew ? MAX_CAPACITY : settings.capacity;
+    $('#capacity-hint').textContent = photos > MIN_CAPACITY
+      ? `현재 사진 ${photos}장 · ${photos}–${MAX_CAPACITY}장 선택 가능`
+      : `${MIN_CAPACITY}–${MAX_CAPACITY}장 선택 가능`;
+    $('#settings-error').textContent = '';
+    settingsDialog.showModal();
   }
+
+  settingsForm.addEventListener('submit', async (event) => {
+    if (event.submitter?.value === 'cancel') return;
+    event.preventDefault();
+    if (saving) return;
+    const name = creating ? $('#album-name').value.trim() : activeName();
+    const error = $('#settings-error');
+    if (creating && (!Backup.ALBUM_RE.test(name) || albumNames().includes(name))) {
+      error.textContent = albumNames().includes(name) ? '이미 사용하는 액자 이름입니다.' : '이름을 한글·영문·숫자 등 20자 이내로 입력해 주세요.';
+      $('#album-name').focus();
+      return;
+    }
+    const capacity = $('#capacity').valueAsNumber;
+    const list = creating ? [] : current();
+    if (!validCapacity(capacity) || capacity < list.length) return;
+    const settings = { capacity, shape: shapeSelect.value, category: categorySelect.value };
+    const adjusted = arrange(list, capacity).flatMap((photo, pos) =>
+      Number.isInteger(photo?.pos) && photo.pos >= capacity ? [{ ...photo, pos }] : []);
+    const save = settingsForm.querySelector('button[value=save]');
+    save.disabled = true;
+    try {
+      if (shared) {
+        await savePhotos({ upsert: adjusted, settings });
+        stopSwap();
+      } else {
+        if (adjusted.length) await savePhotos({ upsert: adjusted });
+        storeSettings(name, settings);
+        selectAlbum(name, false);
+      }
+      settingsDialog.close();
+      setView('frame');
+      say(creating ? '새 액자를 만들었습니다.' : '액자 설정을 저장했습니다.');
+    } catch (err) {
+      console.error(err);
+      error.textContent = shared ? shareError(err) : '액자 설정을 저장하지 못했습니다.';
+      if (err.status === 409) settingsDialog.close();
+      if (err.status === 409) saveError(err);
+    } finally {
+      save.disabled = false;
+    }
+  });
 
   // ---------- 이벤트 ----------
 
   function onCellClick(e) {
     const cell = e.target.closest('.cell');
-    if (!cell) return;
+    if (!cell || importing || saving) return;
+    if (selecting) {
+      const id = cell.dataset.id;
+      if (!id) return;
+      if (selectedPhotos.has(id)) selectedPhotos.delete(id);
+      else selectedPhotos.add(id);
+      cell.setAttribute('aria-pressed', String(selectedPhotos.has(id)));
+      renderSelection();
+      return;
+    }
     if (swapping) { pickForSwap(Number(cell.dataset.slot)); return; }
     if (cell.dataset.id) openDetail(cell.dataset.id);
     else fileInput.click();
@@ -574,6 +840,7 @@
   grid.addEventListener('click', onCellClick);
   monthView.addEventListener('click', onCellClick);
 
+  addBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', async () => {
     await addFiles(fileInput.files);
     fileInput.value = '';
@@ -582,27 +849,37 @@
   document.querySelectorAll('.view-btn').forEach((btn) => btn.addEventListener('click', () => setView(btn.dataset.view)));
 
   shapeSelect.innerHTML = Object.entries(SHAPES).map(([key, s]) => `<option value="${key}">${s.name}</option>`).join('');
-  shapeSelect.addEventListener('change', () => {
-    localStorage.setItem('shape:' + album, shapeSelect.value);
-    setView('frame');
-  });
+  categorySelect.append(...Object.entries(THEMES).map(([key, { label }]) => new Option(label, key)));
+  categorySelect.addEventListener('change', () => applyTheme(themePreview, THEMES[categorySelect.value]));
+  $('#settings-btn').addEventListener('click', () => openSettings(false));
 
   albumSelect.addEventListener('change', () => {
-    if (albumSelect.value === '__new') {
-      if (!createAlbum()) albumSelect.value = album;
+    if (!albumSelect.value) {
+      albumSelect.value = album;
+      openSettings(true);
+      return;
+    }
+    if (albumSelect.value.startsWith('share:')) {
+      const token = albumSelect.value.slice(6);
+      albumSelect.value = album;
+      openInvite(token);
       return;
     }
     selectAlbum(albumSelect.value);
     say(`"${album}" 액자입니다.`);
   });
 
+  function finishSwap() {
+    stopSwap();
+    say('자리 바꾸기를 끝냈습니다.');
+    render();
+  }
+
+  $('#finish-swap').addEventListener('click', finishSwap);
   swapBtn.addEventListener('click', () => {
-    if (swapping) {
-      stopSwap();
-      say('자리 바꾸기를 끝냈습니다.');
-      render();
-      return;
-    }
+    closeMore();
+    if (swapping) { finishSwap(); return; }
+    stopSelection();
     swapping = true;
     swapFrom = null;
     say('옮길 사진을 누른 다음, 갈 자리를 누르세요. 빈 칸으로도 옮길 수 있습니다.');
@@ -622,10 +899,167 @@
     monthView.querySelector(`.month[data-month="${m}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  $('#show-btn').addEventListener('click', () => Slideshow.open(current(), urlOf));
+  $('#show-btn').addEventListener('click', () => {
+    closeMore();
+    Slideshow.open(current(), urlOf);
+  });
 
   const more = $('#more');
   const closeMore = () => { more.open = false; };
+
+  function recentInvites() {
+    return JSON.parse(localStorage.getItem('sharedInvites') || '[]');
+  }
+
+  function setShared(next) {
+    if (shared?.token !== next.token) {
+      stopSelection();
+      next.photos.forEach((photo) => dropUrl(photo.id));
+    } else {
+      const ids = new Set(next.photos.map((photo) => photo.id));
+      shared.photos.forEach((photo) => { if (!ids.has(photo.id)) dropUrl(photo.id); });
+    }
+    shared = next;
+    stopSwap();
+    render();
+  }
+
+  async function openInvite(token) {
+    saving = true;
+    updateActions();
+    say('공유 액자를 불러오는 중…');
+    try {
+      const next = await SharedAlbum.open(token);
+      enterShared(next);
+      say('공유 액자를 열었습니다.');
+    } catch (err) {
+      say(shareError(err));
+    } finally {
+      saving = false;
+      updateActions();
+    }
+  }
+
+  function enterShared(next) {
+    history.replaceState(null, '', SharedAlbum.invite(next.token));
+    const links = recentInvites().filter((link) => link.token !== next.token);
+    localStorage.setItem('sharedInvites', JSON.stringify([{ token: next.token, name: next.name }, ...links].slice(0, 40)));
+    setShared(next);
+  }
+
+  async function refreshShared() {
+    if (!shared || importing || saving || refreshing || exporting || document.hidden || document.querySelector('dialog[open]')) return;
+    const before = shared;
+    refreshing = true;
+    try {
+      const next = await SharedAlbum.open(before.token, before);
+      if (next && before === shared && !importing && !saving && !exporting && !document.querySelector('dialog[open]')) {
+        setShared(next);
+      }
+    } catch (err) {
+      if (err.status === 404 && err.code === 'album_not_found' && before === shared) say(shareError(err));
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  $('#leave-shared').addEventListener('click', () => {
+    if (importing || saving || exporting || !shared) return;
+    shared.photos.forEach((photo) => dropUrl(photo.id));
+    shared = null;
+    history.replaceState(null, '', SharedAlbum.invite());
+    stopSwap();
+    stopSelection();
+    render();
+    say('');
+  });
+
+  const inviteDialog = $('#invite-dialog');
+  const inviteLink = $('#invite-link');
+  const inviteStatus = $('#invite-status');
+  const inviteAction = $('#invite-action');
+
+  function renderInvite() {
+    $('#invite-title').textContent = shared ? '초대 링크' : '함께 꾸미기';
+    $('#invite-description').textContent = shared
+      ? '링크가 있는 사람은 같은 액자에 사진을 넣고 배치를 바꿀 수 있어요.'
+      : '지금 액자의 사진과 설정을 서버에 복사해 공유 액자를 만들어요. 링크를 받은 사람과 함께 편집할 수 있어요.';
+    $('#invite-link-field').hidden = !shared;
+    inviteLink.value = shared ? SharedAlbum.invite(shared.token) : '';
+    inviteAction.textContent = shared ? '링크 복사' : '공유 액자 만들기';
+    inviteStatus.textContent = '';
+  }
+
+  $('#invite-btn').addEventListener('click', () => {
+    closeMore();
+    renderInvite();
+    inviteDialog.showModal();
+  });
+
+  inviteAction.addEventListener('click', async () => {
+    if (shared) {
+      try {
+        await navigator.clipboard.writeText(inviteLink.value);
+        inviteStatus.textContent = '초대 링크를 복사했습니다.';
+      } catch {
+        inviteLink.focus();
+        inviteLink.select();
+        inviteStatus.textContent = '선택된 주소를 복사해 주세요.';
+      }
+      return;
+    }
+    saving = true;
+    inviteAction.disabled = true;
+    inviteStatus.textContent = '공유 액자를 만드는 중…';
+    updateActions();
+    try {
+      enterShared(await SharedAlbum.create(album, activeSettings(), current()));
+      renderInvite();
+      if (!inviteDialog.open) inviteDialog.showModal();
+    } catch (err) {
+      inviteStatus.textContent = shareError(err);
+      if (!inviteDialog.open) say(shareError(err));
+    } finally {
+      saving = false;
+      inviteAction.disabled = false;
+      updateActions();
+    }
+  });
+
+  setInterval(refreshShared, 3000);
+  document.addEventListener('visibilitychange', refreshShared);
+
+  $('#select-delete-btn').addEventListener('click', () => {
+    closeMore();
+    stopSwap();
+    selecting = true;
+    say('지울 사진을 선택하세요.');
+    render();
+    (view === 'frame' ? grid : monthView).querySelector('.cell[data-id]')?.focus({ preventScroll: true });
+  });
+
+  function cancelSelection() {
+    stopSelection();
+    render();
+    say('');
+    more.querySelector('summary').focus();
+  }
+
+  $('#cancel-selection').addEventListener('click', cancelSelection);
+  $('#delete-selected').addEventListener('click', async () => {
+    if (!selecting || saving || importing || !selectedPhotos.size) return;
+    const remove = [...selectedPhotos];
+    if (!confirm(`선택한 사진 ${remove.length}장을 액자에서 지울까요?`)) return;
+    try {
+      await savePhotos({ remove });
+      cancelSelection();
+      say(`사진 ${remove.length}장을 지웠습니다.`);
+    } catch (err) { saveError(err); }
+  });
+
+  $('#restore-btn').addEventListener('click', () => $('#restore-input').click());
+
+  if (!FrameImage.supportsWebP()) $('#export-format option[value=webp]').remove();
 
   $('#backup-btn').addEventListener('click', () => {
     closeMore();
@@ -636,43 +1070,49 @@
     closeMore();
     const file = e.target.files[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || importing || saving || shared) return;
+    importing = true;
+    updateActions();
     try {
       await restoreBackup(file);
     } catch (err) {
       console.error(err);
       say(err.message || '백업을 불러오지 못했습니다.');
+    } finally {
+      importing = false;
+      updateActions();
     }
   });
 
   $('#reorder-btn').addEventListener('click', async () => {
     closeMore();
     if (!confirm('직접 옮긴 자리를 모두 풀고 날짜순으로 다시 놓을까요?')) return;
-    const list = current();
-    list.forEach((p) => { delete p.pos; });
-    await Store.putMany(list);
-    stopSwap();
-    render();
-    say('날짜순으로 다시 놓았습니다.');
+    try {
+      await savePhotos({ upsert: current().map((photo) => ({ ...photo, pos: undefined })) });
+      stopSwap();
+      render();
+      say('날짜순으로 다시 놓았습니다.');
+    } catch (err) { saveError(err); }
   });
 
   $('#clear-btn').addEventListener('click', async () => {
     closeMore();
     const list = current();
-    if (!confirm(`"${album}" 액자의 사진 ${list.length}장을 모두 뺄까요? 되돌릴 수 없습니다.`)) return;
-    await Store.removeMany(list.map((p) => p.id));
-    list.forEach((p) => dropUrl(p.id));
-    all = all.filter((p) => p.album !== album);
-    stopSwap();
-    render();
-    say('액자를 비웠습니다.');
+    if (!confirm(`"${activeName()}" 액자의 사진 ${list.length}장을 모두 뺄까요? 되돌릴 수 없습니다.`)) return;
+    try {
+      await savePhotos({ remove: list.map((p) => p.id) });
+      stopSwap();
+      render();
+      say('액자를 비웠습니다.');
+    } catch (err) { saveError(err); }
   });
 
   document.addEventListener('click', (e) => { if (more.open && !more.contains(e.target)) closeMore(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (more.open) closeMore();
-    else if (swapping) { stopSwap(); say('자리 바꾸기를 끝냈습니다.'); render(); }
+    else if (selecting && !saving && !importing && !document.querySelector('dialog[open]')) cancelSelection();
+    else if (swapping && !document.querySelector('dialog[open]')) finishSwap();
   });
 
   // 끌어다 놓기
@@ -692,7 +1132,7 @@
     e.preventDefault();
     dragDepth = 0;
     hint.hidden = true;
-    addFiles(e.dataTransfer.files);
+    if (!document.querySelector('dialog[open]') && album) addFiles(e.dataTransfer.files);
   });
 
   // ---------- 시작 ----------
@@ -709,11 +1149,17 @@
       if (oldShape && !localStorage.getItem('shape:' + year)) localStorage.setItem('shape:' + year, oldShape);
     }
     if (!album) {
-      const withPhotos = [...new Set(all.map((p) => p.album))].sort();
-      album = withPhotos.length ? withPhotos[withPhotos.length - 1] : String(new Date().getFullYear());
+      const names = albumNames();
+      album = names.at(-1) || String(new Date().getFullYear());
+      if (!names.length) storeSettings(album, { capacity: MAX_CAPACITY, category: 'personal', shape: 'square' });
     }
     selectAlbum(album, false);
     render();
+    const token = SharedAlbum.token();
+    if (token) {
+      await openInvite(token);
+      return;
+    }
 
     const last = Number(localStorage.getItem('lastBackup') || 0);
     if (all.length >= 20 && Date.now() - last > BACKUP_NUDGE_DAYS * 86400000) {
@@ -728,8 +1174,8 @@
     render();
   });
 
-  // 홈 화면에 추가하면 오프라인에서도 열리게 한다(https나 localhost에서만 동작).
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // 홈 화면에 추가하면 오프라인에서도 열리게 한다(HTTPS 또는 로컬 서버).
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch((err) => console.warn('service worker', err));
   }
 })();

@@ -2,7 +2,7 @@
 // 레코드: { id, blob, album, takenAt: "YYYY-MM-DDTHH:MM:SS", memo, addedAt, pos?, crop? }
 //   album: 액자 이름(보통 연도) · pos: 직접 옮긴 칸 번호(0~99) · crop: 보일 부분 { x, y } 0~100
 (function () {
-  const DB_NAME = 'year-in-100-photos';
+  const DB_NAME = 'year-in-100-photos'; // 이전 버전에서 저장한 사진을 같은 주소에서 계속 읽는다.
   const STORE = 'photos';
   let dbPromise = null;
 
