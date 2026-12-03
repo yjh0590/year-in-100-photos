@@ -6,12 +6,12 @@
   <title>1Y1P</title>
   <meta name="description" content="1 Year, 1 Picture. 한 해를 한 장에.">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#f7f5ed">
-  <link rel="manifest" href="manifest.webmanifest?v=1y1p-15">
+  <meta name="theme-color" content="#f5f3ea">
+  <link rel="manifest" href="manifest.webmanifest?v=1y1p-16">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="1Y1P">
-  <link rel="stylesheet" href="style.css?v=1y1p-15">
+  <link rel="stylesheet" href="style.css?v=1y1p-16">
 </head>
 <body>
   <main>
@@ -51,22 +51,23 @@
               </div>
             </details>
           </div>
-      </div>
+        </div>
 
-        <div class="toolbar">
-          <div class="album-controls">
-            <div id="album-list" class="album-list" role="group" aria-label="내 액자" inert></div>
-            <button type="button" id="leave-shared" class="btn" hidden>내 액자로 돌아가기</button>
-            <button type="button" id="settings-btn" class="btn customize" disabled>꾸미기</button>
-          </div>
-          <div class="views" role="group" aria-label="보기 방식">
-            <button type="button" class="view-btn" data-view="frame" aria-pressed="true">액자</button>
-            <button type="button" class="view-btn" data-view="month" aria-pressed="false">월별 달력</button>
-          </div>
+        <div class="album-controls">
+          <p id="album-list-title" class="album-list-title">액자 목록</p>
+          <div id="album-list" class="album-list" role="group" aria-labelledby="album-list-title" inert></div>
+          <button type="button" id="leave-shared" class="btn" hidden>내 액자로 돌아가기</button>
         </div>
       </div>
 
       <div class="stage">
+        <div class="toolbar">
+          <div class="views" role="group" aria-label="보기 방식">
+            <button type="button" class="view-btn" data-view="frame" aria-controls="frame-view" aria-pressed="true">액자</button>
+            <button type="button" class="view-btn" data-view="month" aria-controls="month-view" aria-pressed="false">월별 달력</button>
+          </div>
+          <button type="button" id="settings-btn" class="btn customize" disabled>꾸미기</button>
+        </div>
         <div class="status-row">
           <p id="notice" class="notice" role="status" aria-live="polite"></p>
           <button type="button" id="finish-swap" class="btn" hidden>자리 바꾸기 끝내기</button>
@@ -77,14 +78,14 @@
           <button type="button" id="delete-selected" class="btn danger" disabled>선택 지우기</button>
         </div>
 
-        <div id="frame-view" class="frame" aria-label="액자">
+        <div id="frame-view" class="frame" role="region" aria-label="액자">
           <p id="frame-quota" class="frame-quota"></p>
           <div class="frame-composition">
             <div id="grid" class="grid"></div>
             <ol id="frame-key" class="month-key" aria-label="월별 색상"></ol>
           </div>
         </div>
-        <div id="month-view" class="months" hidden aria-label="월별 보기">
+        <div id="month-view" class="months" role="region" hidden aria-label="월별 보기">
           <div class="month-overview">
             <p id="month-target" class="month-target"></p>
             <div id="bars" class="bars" role="group" aria-label="월별 사진 수" aria-describedby="month-target"></div>
@@ -230,15 +231,15 @@
     </div>
   </dialog>
 
-  <script src="exif.js?v=1y1p-15"></script>
-  <script src="store.js?v=1y1p-15"></script>
-  <script src="shapes.js?v=1y1p-15"></script>
-  <script src="pixels.js?v=1y1p-15"></script>
-  <script src="themes.js?v=1y1p-15"></script>
-  <script src="frame-image.js?v=1y1p-15"></script>
-  <script src="backup.js?v=1y1p-15"></script>
-  <script src="slideshow.js?v=1y1p-15"></script>
-  <script src="shared-album.js?v=1y1p-15" data-album-api-origin=""></script>
-  <script src="app.js?v=1y1p-15"></script>
+  <script src="exif.js?v=1y1p-16"></script>
+  <script src="store.js?v=1y1p-16"></script>
+  <script src="shapes.js?v=1y1p-16"></script>
+  <script src="pixels.js?v=1y1p-16"></script>
+  <script src="themes.js?v=1y1p-16"></script>
+  <script src="frame-image.js?v=1y1p-16"></script>
+  <script src="backup.js?v=1y1p-16"></script>
+  <script src="slideshow.js?v=1y1p-16"></script>
+  <script src="shared-album.js?v=1y1p-16" data-album-api-origin=""></script>
+  <script src="app.js?v=1y1p-16"></script>
 </body>
 </html>
