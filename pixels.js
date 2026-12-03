@@ -3,7 +3,8 @@
 (function () {
   const PALETTE = {
     o: '#5a4148', w: '#ffffff', p: '#ffa3bd', P: '#f0708f', y: '#ffd76a', Y: '#f3b23c',
-    b: '#c4e2f7', l: '#cdb6f5', L: '#a98be6', r: '#ff6b81', g: '#8fd19e',
+    b: '#9ac6e6', l: '#cdb6f5', L: '#a98be6', r: '#ff6b81', g: '#8fd19e',
+    G: '#56856c', n: '#bd8d63', s: '#87a6ab',
   };
   const ICONS = {
     heart: ['.oo...oo.', 'oppo.oppo', 'opwpoppPo', 'oppppppPo', '.oppppPo.', '..oppPo..', '...oPo...', '....o....'],
@@ -14,6 +15,18 @@
     cloud: ['...ooo...', '..owwwoo.', '.oowwwwwo', 'owwwwwwbo', 'obwwwwbbo', '.ooooooo.'],
     cherry: ['.....oo..', '....oggo.', '...o.o...', '..o...o..', '.oo...oo.', 'orwo.orwo', 'orro.orro', '.oo...oo.'],
     pinkSparkle: ['...p...', '...p...', '..ppp..', 'pppwppp', '..ppp..', '...p...', '...p...'],
+    pine: ['...G...', '..gGg..', '...G...', '..gGg..', '.ggGgg.', 'gggGggg', '...n...'],
+    snow: ['b..b..b', '.b.b.b.', '..bbb..', 'bbbbbbb', '..bbb..', '.b.b.b.', 'b..b..b'],
+    sun: ['...y...', '.y.Y.y.', '..YYY..', 'yYYYYYy', '..YYY..', '.y.Y.y.', '...y...'],
+    wave: ['.bb...bb.', 'b..bbb..b', '.........', '.ss...ss.', 's..sss..s'],
+    leaf: ['.....g.', '...ggG.', '..ggG..', '.ggG...', '.gG....', '.G.....', 'G......'],
+    ornament: ['...n...', '..nnn..', '.ppPpp.', 'pppppPP', 'YYYYYYY', '.pPPPp.', '..PPP..'],
+    confetti: ['y.....p', '.Y...P.', '.......', '..l.b..', '..L.b..'],
+    ring: ['.sss.', 's...s', 's...s', 's...s', '.sss.'],
+    drop: ['..b..', '..b..', '.bbb.', 'bbbsb', '.bbs.'],
+    gem: ['..l..', '.lll.', 'llLll', '.lLl.', '..l..'],
+    arch: ['..nnn..', '.n...n.', 'n.....n', 'n.....n', 'n.....n'],
+    line: ['.nn..', '...nn'],
   };
   const NAMES = Object.keys(ICONS);
 
@@ -55,26 +68,42 @@
     ctx.restore();
   }
 
-  // 배경 무늬: 한 타일(48×48 픽셀) 안에 작은 아이콘 네 개를 흩어 둔다.
+  // 한 타일의 도안을 배경 CSS와 이미지 내보내기에 함께 사용한다.
   const TILE = 48;
-  const SCATTER = [['heart', 4, 5], ['sparkle', 30, 3], ['flower', 27, 27], ['pinkSparkle', 6, 33]];
-  const patternUrl = svgUrl(TILE, TILE, SCATTER.map(([name, x, y]) => rects(PIXELS[name], x, y)).join(''));
+  const PATTERNS = {
+    square: ['line', 'confetti', 'line'], heart: ['heart', 'pinkSparkle', 'ribbon'],
+    circle: ['ring', 'sparkle', 'ring'], tree: ['pine', 'snow', 'star'],
+    wide: ['wave', 'sun', 'wave'], diamond: ['gem', 'pinkSparkle', 'gem'],
+    star: ['star', 'sparkle', 'gem'], cloud: ['cloud', 'drop', 'cloud'],
+    arch: ['arch', 'leaf', 'line'], tall: ['leaf', 'drop', 'leaf'],
+    gift: ['ribbon', 'confetti', 'sparkle'], ornament: ['ornament', 'snow', 'pine'],
+    sunrise: ['sun', 'wave', 'sun'], snowflake: ['snow', 'gem', 'snow'],
+    calendar: ['leaf', 'sun', 'snow'],
+  };
+  const OFFSETS = [[5, 7], [30, 5], [20, 30]];
+  const patternUrls = {};
+  const patternOf = (shape) => Object.hasOwn(PATTERNS, shape) ? PATTERNS[shape] : PATTERNS.square;
+  function patternUrl(shape) {
+    return patternUrls[shape] ||= svgUrl(TILE, TILE, patternOf(shape)
+      .map((name, i) => rects(PIXELS[name], ...OFFSETS[i])).join(''));
+  }
 
-  function drawPattern(ctx, x, y, width, height, tile, alpha) {
+  function drawPattern(ctx, shape, x, y, width, height, tile, alpha) {
     const unit = tile / TILE;
+    const icons = patternOf(shape);
     for (let ty = y; ty < y + height; ty += tile) {
       for (let tx = x; tx < x + width; tx += tile) {
-        for (const [name, px, py] of SCATTER) {
+        icons.forEach((name, i) => {
+          const [px, py] = OFFSETS[i];
           const icon = PIXELS[name];
           draw(ctx, name, tx + px * unit, ty + py * unit, Math.max(icon.width, icon.height) * unit, alpha);
-        }
+        });
       }
     }
   }
 
-  const ACCENTS = { heart: 'heart', tree: 'star', ornament: 'sparkle', sunrise: 'sparkle', snowflake: 'sparkle', star: 'star' };
+  const ACCENTS = { heart: 'heart', tree: 'star', ornament: 'sparkle', sunrise: 'sun', snowflake: 'snow', star: 'star' };
   const decorIcon = (shape, index) => index === 0 ? ACCENTS[shape] : undefined;
 
-  document.documentElement.style.setProperty('--pixel-pattern', patternUrl);
-  window.Pixels = { NAMES, url, draw, drawPattern, decorIcon };
+  window.Pixels = { NAMES, url, draw, drawPattern, patternUrl, decorIcon };
 })();

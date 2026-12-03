@@ -85,12 +85,12 @@
     ctx.fill();
   }
 
-  function drawMat(ctx, width, height, theme) {
+  function drawMat(ctx, width, height, theme, shape) {
     fillRounded(ctx, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2, 34, theme.mat);
     ctx.save();
     ctx.clip();
     // 제목이 잘 읽히도록 아래 캡션 자리는 무늬를 비운다.
-    Pixels.drawPattern(ctx, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2 - CAPTION, 240, .14);
+    Pixels.drawPattern(ctx, shape, FRAME, FRAME, width - FRAME * 2, height - FRAME * 2 - CAPTION, 250, .25);
     ctx.restore();
   }
 
@@ -99,7 +99,7 @@
     const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif');
     fillRounded(ctx, 0, 0, W, H, 60, theme.edge);
     fillRounded(ctx, FRAME - 6, FRAME - 6, W - 2 * (FRAME - 6), H - 2 * (FRAME - 6), 40, theme.trim);
-    drawMat(ctx, W, H, theme);
+    drawMat(ctx, W, H, theme, shape || (layout.rowLabels ? 'calendar' : 'square'));
     if (shape) drawMotif(ctx, shape, theme, FRAME, FRAME, W - 2 * FRAME, H - 2 * FRAME - CAPTION);
 
     if (layout.rowLabels) {
@@ -114,7 +114,7 @@
 
     let skipped = 0;
     for (let i = 0; i < layout.slots.length; i++) {
-      const { r, c } = layout.slots[i];
+      const { r, c, month, startsMonth } = layout.slots[i];
       const x = FRAME + MAT + c * (CELL_W + GAP);
       const y = FRAME + MAT + r * (CELL_H + GAP);
       const p = slots[i];
@@ -126,21 +126,37 @@
       ctx.shadowOffsetY = 2;
       fillRounded(ctx, x, y, CELL_W, CELL_H, 12, bmp ? '#ffffff' : 'rgba(255,255,255,.62)');
       ctx.restore();
-      if (!bmp) continue;
-
-      const side = CELL_W - PAD * 2;
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(x + PAD, y + PAD, side, side, 8);
-      ctx.clip();
-      ctx.drawImage(bmp, ...cropSquare(bmp, p.crop), x + PAD, y + PAD, side, side);
-      ctx.restore();
-      bmp.close();
-      ctx.fillStyle = '#6f675c';
-      ctx.font = `20px ${serif}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(shortDate(p.takenAt), x + CELL_W / 2, y + PAD + side + (CELL_H - PAD - side) / 2);
+      if (bmp) {
+        const side = CELL_W - PAD * 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x + PAD, y + PAD, side, side, 8);
+        ctx.clip();
+        ctx.drawImage(bmp, ...cropSquare(bmp, p.crop), x + PAD, y + PAD, side, side);
+        ctx.restore();
+        bmp.close();
+        ctx.fillStyle = '#6f675c';
+        ctx.font = `20px ${serif}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shortDate(p.takenAt), x + CELL_W / 2, y + PAD + side + (CELL_H - PAD - side) / 2);
+      }
+      if (month) {
+        const tone = Themes.monthTone(month);
+        ctx.beginPath();
+        ctx.roundRect(x + 1, y + 1, CELL_W - 2, CELL_H - 2, 11);
+        ctx.strokeStyle = `${tone}90`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        if (startsMonth) {
+          fillRounded(ctx, x + 5, y + 5, 57, 31, 10, tone);
+          ctx.fillStyle = '#fff';
+          ctx.font = '600 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${month}월`, x + 33, y + 20);
+        }
+      }
     }
 
     layout.decor.forEach(({ r, c }, i) => {

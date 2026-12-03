@@ -245,6 +245,17 @@
   }
 
   const cache = new Map();
+  function timeDirectionOf(value) {
+    return value === 'up' ? 'up' : 'down';
+  }
+
+  function timeLayout(layout, direction) {
+    const slots = direction === 'up' ? [...layout.slots].sort((a, b) => b.r - a.r || a.c - b.c) : layout.slots;
+    const quota = slots.length / 12;
+    return { ...layout, slots: slots.map((slot, index) => ({ ...slot,
+      month: Math.floor(index / quota) + 1, startsMonth: index % quota === 0 })) };
+  }
+
   function layoutOf(key, count = MAX_SLOTS) {
     if (key === 'calendar') {
       const layout = rectangle(count, 10);
@@ -306,6 +317,6 @@
     };
   }
 
-  if (typeof module === 'object') module.exports = { SHAPES, MAX_SLOTS, layoutOf };
-  else window.Shapes = { SHAPES, MAX_SLOTS, layoutOf };
+  if (typeof module === 'object') module.exports = { SHAPES, MAX_SLOTS, layoutOf, timeDirectionOf };
+  else window.Shapes = { SHAPES, MAX_SLOTS, layoutOf, timeLayout, timeDirectionOf };
 })();

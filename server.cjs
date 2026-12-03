@@ -3,7 +3,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { mkdir, readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { SHAPES, MAX_SLOTS } = require('./shapes.js');
+const { SHAPES, MAX_SLOTS, timeDirectionOf } = require('./shapes.js');
 const { THEMES, FRAME_COLORS, frameColorOf } = require('./themes.js');
 
 const PHOTO_ID = /^[0-9a-z_-]{1,64}$/i;
@@ -62,9 +62,10 @@ function validateSettings(settings) {
   requireInput(settings && Number.isInteger(settings.capacity) && settings.capacity >= 12 &&
     settings.capacity <= MAX_SLOTS && settings.capacity % 12 === 0 &&
     Object.hasOwn(SHAPES, settings.shape) && Object.hasOwn(THEMES, settings.category) &&
-    (settings.frameColor === undefined || Object.hasOwn(FRAME_COLORS, settings.frameColor)));
+    (settings.frameColor === undefined || Object.hasOwn(FRAME_COLORS, settings.frameColor)) &&
+    (settings.timeDirection === undefined || settings.timeDirection === timeDirectionOf(settings.timeDirection)));
   return { capacity: settings.capacity, shape: settings.shape, category: settings.category,
-    frameColor: frameColorOf(settings.frameColor) };
+    frameColor: frameColorOf(settings.frameColor), timeDirection: timeDirectionOf(settings.timeDirection) };
 }
 
 function validatePhoto(photo) {

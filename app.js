@@ -2,9 +2,9 @@
   const MONTHS = 12;
   const MAX_SIDE = 900;      // 저장할 사진의 긴 변(px)
   const BACKUP_NUDGE_DAYS = 14;
-  const { SHAPES, MAX_SLOTS: MAX_CAPACITY, layoutOf } = window.Shapes;
+  const { SHAPES, MAX_SLOTS: MAX_CAPACITY, layoutOf, timeLayout, timeDirectionOf } = window.Shapes;
   const CALENDAR_QUOTA = MAX_CAPACITY / MONTHS;
-  const { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme } = window.Themes;
+  const { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme, monthTone } = window.Themes;
   const FRAME_CAPACITIES = Array.from({ length: MAX_CAPACITY / MONTHS }, (_, i) => (i + 1) * MONTHS);
 
   const $ = (sel) => document.querySelector(sel);
@@ -19,6 +19,7 @@
   const albumList = $('#album-list');
   const shapePicker = $('#shape-picker');
   const frameColorSelect = $('#frame-color');
+  const timeDirectionSelect = $('#time-direction');
   const themePreview = $('#theme-preview');
   const settingsDialog = $('#settings-dialog');
   const settingsForm = $('#settings-form');
@@ -56,6 +57,11 @@
     const groups = Array.from({ length: MONTHS }, () => []);
     for (const photo of list) groups[monthOf(photo)]?.push(photo);
     return groups;
+  }
+
+  function monthsInOrder(list, direction) {
+    const months = photosByMonth(list).map((photos, index) => ({ month: index + 1, photos }));
+    return direction === 'up' ? months.reverse() : months;
   }
 
   // 각 달은 같은 수의 칸을 가진다. 수동 배치도 해당 달 안에서 적용한다.
@@ -111,22 +117,25 @@
 
   function localSettings(name) {
     return { capacity: capacityOf(name), category: categoryOf(name), shape: shapeOf(name),
-      frameColor: frameColorOf(localStorage.getItem('frame-color:' + name)) };
+      frameColor: frameColorOf(localStorage.getItem('frame-color:' + name)),
+      timeDirection: timeDirectionOf(localStorage.getItem('time-direction:' + name)) };
   }
 
   function activeSettings() {
-    return shared ? { ...shared.settings, capacity: normalizeCapacity(shared.settings.capacity) } : localSettings(album);
+    return shared ? { ...shared.settings, capacity: normalizeCapacity(shared.settings.capacity),
+      timeDirection: timeDirectionOf(shared.settings.timeDirection) } : localSettings(album);
   }
 
   function albumTheme({ category, frameColor, shape }) {
     return frameTheme(category, frameColor, SHAPES[shape]?.color);
   }
 
-  function storeSettings(name, { capacity, category, shape, frameColor }) {
+  function storeSettings(name, { capacity, category, shape, frameColor, timeDirection }) {
     localStorage.setItem('capacity:' + name, String(capacity));
     localStorage.setItem('category:' + name, category);
     localStorage.setItem('shape:' + name, shape);
     localStorage.setItem('frame-color:' + name, frameColorOf(frameColor));
+    localStorage.setItem('time-direction:' + name, timeDirectionOf(timeDirection));
   }
 
   function mostCommonYear(list) {
@@ -308,27 +317,41 @@
     return cell;
   }
 
+  function markMonth(cell, { month, startsMonth }) {
+    cell.dataset.month = month;
+    cell.style.setProperty('--month-tone', monthTone(month));
+    if (startsMonth) {
+      const label = document.createElement('span');
+      label.className = 'month-marker';
+      label.textContent = `${month}월`;
+      label.setAttribute('aria-hidden', 'true');
+      cell.appendChild(label);
+    }
+  }
+
   function renderFrame(slots, newIds) {
     const settings = activeSettings();
     const { shape } = settings;
-    const layout = layoutOf(shape, slots.length);
+    const layout = timeLayout(layoutOf(shape, slots.length), settings.timeDirection);
     const flip = newIds && newIds.size > 0;
     grid.classList.toggle('no-anim', !flip);
     grid.classList.toggle('swapping', swapping);
     grid.dataset.shape = shape;
     grid.style.setProperty('--frame-motif', FrameImage.motifImage(shape, albumTheme(settings)));
+    grid.style.setProperty('--pixel-pattern', Pixels.patternUrl(shape));
     grid.style.setProperty('--cols', layout.cols);
     grid.style.setProperty('--rows', layout.rows);
     grid.innerHTML = '';
     let order = 0;
-    layout.slots.forEach(({ r, c }, i) => {
+    layout.slots.forEach((slot, i) => {
+      const { r, c, month } = slot;
       const photo = slots[i];
       const cell = makeCell(photo, i);
       if (!photo) {
-        const month = Math.floor(i / (slots.length / MONTHS)) + 1;
         cell.title = `${month}월 사진 칸`;
         cell.setAttribute('aria-label', `${month}월 사진 칸 ${i + 1}번`);
       }
+      markMonth(cell, slot);
       cell.style.gridArea = `${r + 1} / ${c + 1}`;
       // 새로 들어온 칸은 뒷면으로 시작해 차례로 뒤집힌다.
       if (flip && photo && newIds.has(photo.id)) {
@@ -348,11 +371,13 @@
   function renderMonths(list, slots) {
     monthList.innerHTML = '';
     const slotOf = new Map(slots.map((p, i) => [p && p.id, i]));
-    photosByMonth(list).forEach((items, month) => {
+    monthsInOrder(list, activeSettings().timeDirection).forEach(({ photos: items, month }) => {
       const section = document.createElement('section');
       section.className = 'month';
-      section.dataset.month = month + 1;
-      section.innerHTML = `<h2>${month + 1}월 <small>${items.length} / ${CALENDAR_QUOTA}장</small></h2><div class="month-grid"></div>`;
+      section.dataset.month = month;
+      const pattern = ['snowflake', 'arch', 'wide', 'tall'][Math.floor((month % MONTHS) / 3)];
+      section.style.setProperty('--pixel-pattern', Pixels.patternUrl(pattern));
+      section.innerHTML = `<h2>${month}월 <small>${items.length} / ${CALENDAR_QUOTA}장</small></h2><div class="month-grid"></div>`;
       const box = section.querySelector('.month-grid');
       const addPhoto = (p, container) => {
         const wrap = document.createElement('div');
@@ -388,14 +413,15 @@
   }
 
   function renderBars(list) {
-    const counts = photosByMonth(list).map((photos) => photos.length);
+    const months = monthsInOrder(list, activeSettings().timeDirection);
     const target = CALENDAR_QUOTA;
-    const top = Math.max(target * 1.5, ...counts);
+    const top = Math.max(target * 1.5, ...months.map(({ photos }) => photos.length));
     $('#month-target').textContent = `월별 달력 ${MAX_CAPACITY}칸 · 매달 ${target}칸`;
-    $('#bars').innerHTML = counts.map((n, m) =>
-      `<button type="button" class="bar${n ? '' : ' empty'}${n >= target ? ' full' : ''}" data-month="${m + 1}" aria-label="${m + 1}월 ${n}장">` +
+    $('#bars').innerHTML = months.map(({ month, photos: { length: n } }) =>
+      `<button type="button" class="bar${n ? '' : ' empty'}${n >= target ? ' full' : ''}" data-month="${month}" aria-label="${month}월 ${n}장">` +
       `<span class="bar-track"><span class="bar-fill" style="--h:${Math.min(n, top) / top}"></span></span>` +
-      `<span class="bar-n">${n}</span><span class="bar-m">${m + 1}월</span></button>`).join('');
+      `<span class="bar-n">${n}</span><span class="bar-m">${month}월</span></button>`).join('');
+    $('#month-view').style.setProperty('--calendar-pattern', Pixels.patternUrl('calendar'));
     $('#bars').style.setProperty('--target', target / top);
   }
 
@@ -478,7 +504,8 @@
     $('#count').textContent = `${shown} / ${capacity}장`;
     $('#progress').max = capacity;
     $('#progress').value = shown;
-    $('#frame-quota').textContent = `월 ${slots.length / MONTHS}장씩` +
+    const direction = activeSettings().timeDirection === 'up' ? '1월 ↑ 12월' : '1월 ↓ 12월';
+    $('#frame-quota').textContent = `${direction} · 월 ${slots.length / MONTHS}장씩` +
       (shown < list.length ? ` · 달력에만 표시된 사진 ${list.length - shown}장` : '');
     const theme = albumTheme(activeSettings());
     const name = activeName();
@@ -732,17 +759,21 @@
     const name = activeName();
     const list = current();
     const calendar = view === 'month';
-    const slots = calendar ? photosByMonth(list).flatMap((photos) =>
-      Array.from({ length: CALENDAR_QUOTA }, (_, i) => photos[i] ?? null)) : arrange(list);
-    const title = `${name} ${calendar ? '달력' : '액자'}`;
     const settings = activeSettings();
+    const months = calendar ? monthsInOrder(list, settings.timeDirection) : null;
+    const slots = months ? months.flatMap(({ photos }) =>
+      Array.from({ length: CALENDAR_QUOTA }, (_, i) => photos[i] ?? null)) : arrange(list);
+    const layout = months
+      ? { ...layoutOf('calendar', MAX_CAPACITY), rowLabels: months.map(({ month }) => `${month}월`) }
+      : timeLayout(layoutOf(settings.shape, slots.length), settings.timeDirection);
+    const title = `${name} ${calendar ? '달력' : '액자'}`;
     const theme = albumTheme(settings);
     exporting = true;
     updateActions(list);
     say('액자 이미지를 만드는 중…');
     try {
       const { file, skipped } = await FrameImage.build({
-        layout: calendar ? layoutOf('calendar', MAX_CAPACITY) : layoutOf(settings.shape, slots.length),
+        layout,
         shape: calendar ? undefined : settings.shape,
         slots,
         title,
@@ -838,6 +869,7 @@
         category: existing ? categoryOf(name) : Object.hasOwn(THEMES, saved.category) ? saved.category : 'personal',
         shape: existing ? shapeOf(name) : Object.hasOwn(SHAPES, saved.shape) ? saved.shape : shapeOf(name),
         frameColor: existing ? localSettings(name).frameColor : frameColorOf(saved.frameColor),
+        timeDirection: existing ? localSettings(name).timeDirection : timeDirectionOf(saved.timeDirection),
       });
     }
     const accepted = [];
@@ -886,6 +918,7 @@
     $('#album-name').required = isNew;
     settingsForm.elements.shape.value = isNew ? 'square' : settings.shape;
     frameColorSelect.value = isNew ? 'auto' : frameColorOf(settings.frameColor);
+    timeDirectionSelect.value = isNew ? 'down' : settings.timeDirection;
     const input = $('#capacity');
     input.value = isNew ? MAX_CAPACITY : settings.capacity;
     $('#settings-error').textContent = '';
@@ -896,18 +929,21 @@
   function renderSettingsPreview() {
     const shape = settingsForm.elements.shape.value;
     const capacity = normalizeCapacity(Number($('#capacity').value));
-    const { cols, rows, slots, decor } = layoutOf(shape, capacity);
+    const { cols, rows, slots, decor } = timeLayout(layoutOf(shape, capacity), timeDirectionSelect.value);
     const theme = albumTheme({ shape, category: creating ? 'personal' : activeSettings().category,
       frameColor: frameColorSelect.value });
     applyTheme(themePreview, theme);
     const sample = themePreview.firstElementChild;
     sample.dataset.shape = shape;
     sample.style.setProperty('--frame-motif', FrameImage.motifImage(shape, theme));
+    sample.style.setProperty('--pixel-pattern', Pixels.patternUrl(shape));
     sample.style.setProperty('--preview-cols', cols);
-    sample.style.setProperty('--preview-size', `min(${9 / cols}rem, ${6 / rows}rem)`);
-    sample.replaceChildren(...slots.map(({ r, c }) => {
+    sample.style.setProperty('--preview-rows', rows);
+    sample.replaceChildren(...slots.map((slot) => {
+      const { r, c } = slot;
       const cell = document.createElement('span');
       cell.style.gridArea = `${r + 1} / ${c + 1}`;
+      markMonth(cell, slot);
       return cell;
     }), ...decor.map(({ r, c }, i) => decorCell(r, c, shape, i)));
   }
@@ -927,7 +963,7 @@
     const list = creating ? [] : current();
     if (!FRAME_CAPACITIES.includes(capacity)) return;
     const settings = { capacity, shape: settingsForm.elements.shape.value, category: creating ? 'personal' : activeSettings().category,
-      frameColor: frameColorSelect.value };
+      frameColor: frameColorSelect.value, timeDirection: timeDirectionSelect.value };
     const adjusted = capacity === activeSettings().capacity ? [] : list
       .filter((photo) => Number.isInteger(photo.pos)).map((photo) => ({ ...photo, pos: undefined }));
     const save = settingsForm.querySelector('button[value=save]');
@@ -1006,7 +1042,7 @@
   }
   $('#capacity').append(...FRAME_CAPACITIES.map((n) => new Option(`${n}장 · 월 ${n / MONTHS}장`, n)));
   frameColorSelect.append(...Object.entries(FRAME_COLORS).map(([key, { label }]) => new Option(label, key)));
-  for (const field of [shapePicker, frameColorSelect, $('#capacity')]) {
+  for (const field of [shapePicker, frameColorSelect, timeDirectionSelect, $('#capacity')]) {
     field.addEventListener('input', renderSettingsPreview);
   }
   $('#settings-btn').addEventListener('click', () => openSettings(false));

@@ -18,6 +18,10 @@
     lilac: { label: '라일락', edge: '#7b53a4', trim: '#e4c2f2' },
   };
 
+  const MONTH_TONES = ['#436887', '#826b92', '#567140', '#427f6a', '#8a743c', '#a35e43',
+    '#a45956', '#936928', '#947139', '#925b50', '#786687', '#4e7c88'];
+  const monthTone = (month) => MONTH_TONES[month - 1];
+
   function frameColorOf(value) {
     return Object.hasOwn(FRAME_COLORS, value) ? value : 'auto';
   }
@@ -40,5 +44,5 @@
   }
 
   if (typeof module === 'object') module.exports = { THEMES, FRAME_COLORS, frameColorOf };
-  else window.Themes = { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme };
+  else window.Themes = { THEMES, FRAME_COLORS, frameColorOf, frameTheme, applyTheme, monthTone };
 })();

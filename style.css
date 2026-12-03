@@ -257,6 +257,8 @@ select { cursor: pointer; }
   padding: .85rem clamp(.5rem, 3vw, 1.2rem);
   border-radius: var(--round-panel);
   background: var(--theme-mat);
+  background-image: linear-gradient(#ffffffa6 0 0), var(--calendar-pattern, none);
+  background-size: auto, 5rem;
 }
 .month-target { margin: 0 0 .75rem; color: var(--theme-border); font-size: .8rem; font-weight: 750; }
 .bars {
@@ -353,6 +355,7 @@ select { cursor: pointer; }
 .theme-preview { padding: .8rem; border-radius: 1rem; }
 .frame-quota { margin: 0 0 .65rem; color: var(--muted); font-size: .8rem; text-align: center; }
 .theme-preview > div {
+  --preview-size: min(9rem / var(--preview-cols), var(--preview-height, 6rem) / var(--preview-rows));
   display: grid;
   grid-template-columns: repeat(var(--preview-cols), var(--preview-size));
   grid-auto-rows: calc(var(--preview-size) * 1.18);
@@ -360,18 +363,25 @@ select { cursor: pointer; }
   padding: .45rem;
   border: 5px solid var(--frame-edge);
   border-radius: .65rem;
-  background: var(--frame-motif, none) center / contain no-repeat, var(--theme-mat);
+  background: var(--frame-motif, none) center / contain no-repeat,
+    linear-gradient(#ffffffbc 0 0), var(--pixel-pattern, none) 0 0 / 3rem, var(--theme-mat);
   box-shadow: inset 0 0 0 2px var(--frame-trim);
 }
-.theme-preview span {
+.theme-preview > div > span {
+  position: relative;
   border-radius: 2px;
   background: #ffffffa6;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-edge), transparent 72%);
 }
+.theme-preview > div > [data-month] {
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--month-tone), transparent 22%);
+}
+.theme-preview [data-month]:not([data-month="1"]):not([data-month="12"]) > .month-marker { display: none; }
+.theme-preview .month-marker { font-size: .55rem; }
 .theme-preview .decor { aspect-ratio: auto; background: none; box-shadow: none; }
 
 /* 모양 목록과 편집 화면 */
-.shape-field { margin: 0; padding: 0; border: 0; }
+.shape-field { align-self: start; margin: 0; padding: 0; border: 0; }
 .shape-field legend { padding: 0; margin-bottom: .5rem; }
 .shape-picker {
   display: grid;
@@ -421,7 +431,7 @@ select { cursor: pointer; }
   border-radius: clamp(.75rem, 2cqw, 1.5rem);
   background-color: var(--theme-mat);
   /* 픽셀 아이콘 무늬를 바탕색으로 옅게 덮는다 */
-  background-image: var(--frame-motif, none), linear-gradient(color-mix(in srgb, var(--theme-mat), transparent 10%) 0 0), var(--pixel-pattern, none);
+  background-image: var(--frame-motif, none), linear-gradient(color-mix(in srgb, var(--theme-mat), transparent 22%) 0 0), var(--pixel-pattern, none);
   background-position: center;
   background-size: contain, auto, clamp(48px, 9cqw, 96px);
   background-repeat: no-repeat, repeat, repeat;
@@ -455,6 +465,30 @@ select { cursor: pointer; }
   background: none;
   cursor: pointer;
   perspective: 600px;
+}
+
+.grid .cell[data-month]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--month-tone), transparent 44%);
+  border-radius: clamp(3px, .85cqw, 10px);
+  pointer-events: none;
+}
+.month-marker {
+  position: absolute;
+  z-index: 2;
+  inset: 1px auto auto 1px;
+  border-radius: .24rem;
+  padding: 1px clamp(1px, .45cqw, 4px);
+  color: white;
+  background: var(--month-tone);
+  font-size: clamp(.43rem, 1.35cqw, .73rem);
+  font-weight: 650;
+  line-height: 1.12;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .card {
@@ -540,6 +574,7 @@ select { cursor: pointer; }
 .months { display: grid; gap: 1rem; }
 #month-list { display: grid; gap: 2.5rem; }
 .month { scroll-margin-top: 1rem; }
+.month h2 { background: linear-gradient(90deg, #fffdf9, #fffdf9bf), var(--pixel-pattern, none) 0 0 / 4.5rem; }
 .month h2 {
   display: flex;
   align-items: baseline;
@@ -697,16 +732,18 @@ dialog::backdrop { background: rgba(20, 16, 12, .6); }
 @media (min-width: 760px) and (max-height: 550px) {
   .settings-sheet { padding: .85rem; }
   .settings-sheet form, .settings-body, .settings-options { gap: .6rem; }
-  .settings-options { padding-left: .75rem; }
+  .settings-options { padding-left: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-options select { padding-inline: .45rem; font-size: .85rem; }
+  .settings-options > :is(#name-field, .direction-field, .theme-preview) { grid-column: 1 / -1; }
   .shape-picker { gap: .5rem; }
   .shape-tile { padding: .3rem; }
   .shape-thumb { height: 2.15rem; }
-  .theme-preview { padding: .45rem; }
+  .theme-preview { padding: .45rem; --preview-height: 4.5rem; }
 }
 
 @media (max-width: 420px) {
   .settings-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
-  .settings-options > :is(#name-field, .theme-preview) { grid-column: 1 / -1; }
+  .settings-options > :is(#name-field, .direction-field, .theme-preview) { grid-column: 1 / -1; }
   .shape-group-base .shape-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .shape-thumb { height: 2.5rem; }
   .shape-tile { padding: .25rem; }
