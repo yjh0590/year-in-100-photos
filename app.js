@@ -408,7 +408,7 @@
     applyTheme(document.documentElement, theme);
     $('#category-label').textContent = shared ? `${theme.label} · 공유 액자` : theme.label;
     $('#album-title').textContent = name ? `${name} 액자` : '내 액자';
-    document.title = name ? `${name} 액자 | 한 해 한 장` : '한 해 한 장';
+    document.title = name ? `${name} 액자 | 1Y1P` : '1Y1P';
     $('#invite-btn').textContent = shared ? '초대 링크' : '함께 꾸미기';
     $('#restore-btn').hidden = Boolean(shared);
     $('#restore-input').disabled = Boolean(shared);
